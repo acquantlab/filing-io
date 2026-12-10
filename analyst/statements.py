@@ -926,6 +926,18 @@ def _in_reading_order(fs) -> list:
     return fs
 
 
+def _by_line(fs: list, tol: float = 2.0) -> list[list]:
+    """Figures grouped by the line they sit on, from the top: within tol points of the line's first figure (OCR sets
+    the words of one line up to a point apart, so "277.0" and "277.5" are one line, not two)."""
+    rows: list[list] = []
+    for f in sorted((f for f in fs if f.get("y") is not None), key=lambda f: f["y"]):
+        if rows and f["y"] - rows[-1][0]["y"] <= tol:
+            rows[-1].append(f)
+        else:
+            rows.append([f])
+    return rows
+
+
 def _right(f: dict) -> float:
     """Where an amount ends on the page, its closing parenthesis aside (columns align on the digits)."""
     return f["x1"] - (3.5 if f["display"].rstrip().endswith(")") else 0)
@@ -1185,23 +1197,17 @@ def extract(facts: list[dict], page_text: dict[int, str], before: Optional[dict]
     # a lone figure a line off the row its label heads, the row's own figures being several (a page number or a stray
     # amount under "Net increase/(decrease) in cash … (Α) 6,565 5,561 (412) 5,598", Piraeus)
     for g, fs in groups.items():
-        rows: dict = {}
-        for f in fs:
-            if f.get("y") is not None:
-                rows.setdefault(round(f["y"]), []).append(f)
-        if len(rows) >= 2 and max(len(r) for r in rows.values()) >= 2:
-            main = max(rows, key=lambda y: len(rows[y]))     # a figure set a hair lower ("$ 3.70") is on the row
-            groups[g] = [f for f in fs if f.get("y") is None or len(rows[round(f["y"])]) >= 2 or abs(f["y"] - main) < 4]
+        rows = _by_line(fs)
+        if len(rows) >= 2 and max(len(r) for r in rows) >= 2:
+            main = max(rows, key=len)[0]["y"]              # a figure set a hair lower ("$ 3.70") is on the row
+            alone = {id(r[0]) for r in rows if len(r) == 1 and abs(r[0]["y"] - main) >= 4}
+            groups[g] = [f for f in fs if id(f) not in alone]
     # the same line on two rows of a page with other amounts: a part of each section, not the company's (Berkshire's balance
     # sheet: "Cash and cash equivalents" under "Insurance and Other:" and again under "Railroad, Utilities and Energy:")
     for g in list(groups):
         if match(g[1]) in PER_SHARE | {"net_income"} or _clean(g[1]).startswith("total") or re.search(r"\bper (common |ordinary )?share\b", g[1], re.I):
             continue
-        rows = {}
-        for f in sorted(groups[g], key=lambda f: f.get("x1", 0)):
-            if f.get("y") is not None:
-                rows.setdefault(round(f["y"]), []).append(f)
-        full = [r for r in rows.values() if len(r) >= 2]
+        full = [sorted(r, key=lambda f: f.get("x1", 0)) for r in _by_line(groups[g]) if len(r) >= 2]
         if len(full) < 2 or len({round(r[0]["value"], 6) for r in full}) < 2:
             continue
         # not a second table of the page, under its own period header (an earnings release's quarter, then its year)

@@ -203,3 +203,38 @@ def test_a_dash_keeps_the_amounts_in_their_own_columns(no_ai, tmp_path):
     assert m["buybacks"]["cur"] == 0 and m["buybacks"]["prev"] == 600_022_000     # none in 2022: the dash
     assert m["dividends"]["cur"] == 10_000_000 and not m["dividends"]["prev"]
     assert m["capex"]["cur"] == 407_729_000 and m["capex"]["prev"] == 524_585_000
+
+
+def test_a_row_read_by_ocr_a_hair_uneven_is_one_row(no_ai, tmp_path):
+    """OCR sets the figures of one line up to a point apart (Ulta's earnings release read as a scan: "Net income
+    $ 300,102" at 277.0, "$ 295,677" at 277.5), with the 26 weeks' table under the quarter's on the same page."""
+    pytest.importorskip("reportlab")
+    from analyst import generic, i18n
+    rows = [("Net sales", "2,529,809", "2,297,113", "5,164,072", "4,643,014"),
+            ("Cost of sales", "1,536,197", "1,368,949", "3,115,603", "2,773,824"),
+            ("Gross profit", "993,612", "928,164", "2,048,469", "1,869,190"),
+            ("Operating income", "391,642", "391,428", "833,712", "829,136"),
+            ("Income before income taxes", "396,091", "391,536", "845,509", "828,843"),
+            ("Income tax expense", "95,989", "95,859", "198,356", "201,771"),
+            ("Net income", "300,102", "295,677", "647,153", "627,072")]
+    lines = [(50, 755, "Example Beauty, Inc.", True, False), (50, 742, "Consolidated Statements of Income", True, False),
+             (50, 730, "(In thousands, except per share data)", False, False)]
+    for top, head, k in ((705, "13 Weeks Ended", 1), (440, "26 Weeks Ended", 3)):
+        lines += [(470, top, head, True, True), (400, top - 12, "July 29, 2023", True, True), (540, top - 12, "July 30, 2022", True, True)]
+        y = top - 30
+        for label, *v in rows:
+            lines += [(50, y, label, False, False), (400, y, v[k - 1], False, True), (540, y, v[k], False, True)]
+            y -= 16
+    data = _pdf(tmp_path / "r.pdf", [lines])
+    with i18n.using("en"):
+        g = generic.pdf_document(data, tmp_path / "img", "/x")
+        rows_at: dict = {}
+        for f in g["facts"]:
+            if f["y"] < 300:                              # the quarter's table, as OCR sets it: the first figure of each
+                rows_at.setdefault((f["label"], round(f["y"])), []).append(f)     # row a hair above the other
+        for fs in rows_at.values():
+            for i, f in enumerate(sorted(fs, key=lambda f: f["x1"])):
+                f["y"] = int(f["y"]) + (0.4 if i == 0 else 0.6)
+        m = pipeline._statement_metrics(g)["metrics"]
+    assert (m["net_income"]["cur"]["display"], m["net_income"]["prev"]["display"]) == ("300,102", "295,677")
+    assert (m["gross_profit"]["cur"]["display"], m["gross_profit"]["prev"]["display"]) == ("993,612", "928,164")
