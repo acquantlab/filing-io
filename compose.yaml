@@ -1,0 +1,30 @@
+# docker compose up -d   (on the server, with a .env file next to this one: see .env.example and DEPLOY.md)
+services:
+  app:
+    build: .
+    env_file: .env
+    volumes:
+      - data:/data
+    restart: unless-stopped
+    # no "ports": only Caddy reaches the app
+
+  caddy:
+    image: caddy:2
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      SITE: ${SITE:?set SITE in .env, e.g. filing.io}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - app
+    restart: unless-stopped
+
+volumes:
+  data:
+  caddy_data:
+  caddy_config:

@@ -1,0 +1,16 @@
+# HTTPS certificates are automatic (Let's Encrypt) once the domain points to this server.
+{$SITE} {
+	encode zstd gzip
+	request_body {
+		max_size 55MB
+	}
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+	}
+	reverse_proxy app:8000
+}
+
+www.{$SITE} {
+	redir https://{$SITE}{uri} permanent
+}

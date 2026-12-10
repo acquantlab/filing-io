@@ -1,0 +1,17 @@
+filing.io
+Copyright 2026 AC Quant Lab. All rights reserved (see LICENSE).
+
+Third-party components, each under its own licence:
+
+Bundled files
+- web/vendor/supabase.js: supabase-js 2.120.0, MIT License (web/vendor/supabase.LICENSE).
+- web/fonts: Geist (Copyright 2024 The Geist Project Authors), SIL Open Font License 1.1 (web/fonts/OFL-Geist.txt).
+- analyst/fonts: Liberation Sans (SIL OFL 1.1), Droid Sans Fallback and Nanum Gothic (Apache 2.0 / SIL OFL 1.1),
+  unmodified; see analyst/fonts/README.md.
+
+Python packages (installed from requirements.txt, not bundled)
+- FastAPI, Starlette, httpx, PyJWT, python-pptx, rapidocr, uvicorn: MIT or BSD.
+- lxml, python-multipart, reportlab, XlsxWriter: BSD.
+- pypdfium2 (PDFium): Apache 2.0 / BSD.
+- Pillow: MIT-CMU (HPND).
+- onnxruntime: MIT.
