@@ -53,7 +53,7 @@ html,body{margin:0;background:transparent}
 
 
 # bumped whenever the reading changes: an analysis made by older code is read again (at the same address)
-PIPELINE_VERSION = 1
+PIPELINE_VERSION = 2
 ID = re.compile(r"[0-9a-f]{16}")
 
 

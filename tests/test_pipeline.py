@@ -159,3 +159,17 @@ def test_uploads_are_private_to_the_user_and_the_report_language_defaults_to_eng
     assert a["source"] in ("", "Uploaded document")
 
 
+
+
+def test_a_figure_printed_twice_cites_its_own_statement():
+    from types import SimpleNamespace as F
+    from analyst.financials import _pick
+    weight = [0] * 60
+    weight[31], weight[35], weight[51] = 40, 80, 120          # the cash flows and the segment note are fuller
+    kinds = {32: {"is"}, 34: {"bs"}, 36: {"cf"}}
+    revenue = [F(page=32), F(page=52)]
+    net_income = [F(page=32), F(page=36)]
+    assert _pick(revenue, weight, kinds, "is").page == 32      # not the segment note
+    assert _pick(net_income, weight, kinds, "is").page == 32   # not the top of the cash flow statement
+    assert _pick(net_income, weight, kinds, "cf").page == 36
+    assert _pick(revenue, weight).page == 52                   # no statement known: the fullest page

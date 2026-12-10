@@ -147,11 +147,32 @@ class Periods:
         return None
 
 
-def _pick(cands: list[Fact], page_weight: list[int]) -> Optional[Fact]:
-    """Same value printed several times: use the occurrence on the page with most figures (the statements)."""
+CF_KEYS = {"cfo", "capex", "buybacks", "dividends", "sbc", "cfi", "cff", "fx_effect", "cash_change", "cash_hfs"}
+
+
+def _home(key: str, kind: str) -> str:
+    """The statement a line belongs to: "is" income, "bs" balance sheet, "cf" cash flows."""
+    return "cf" if key in CF_KEYS else "bs" if kind == "stock" else "is"
+
+
+def _pick(cands: list[Fact], page_weight: list[int], kinds: Optional[dict] = None, home: str = "") -> Optional[Fact]:
+    """Same value printed several times: cite its own statement (revenue on the income statement, not in the segment
+    note; net income there, not atop the cash flows), else any primary statement, else the page with most figures."""
     if not cands:
         return None
-    return max(cands, key=lambda f: (page_weight[f.page - 1] if f.page else -1, -f.page))
+    kinds = kinds or {}
+    return max(cands, key=lambda f: (home in kinds.get(f.page, ()), f.page in kinds,
+                                     page_weight[f.page - 1] if f.page else -1, -(f.page or 0)))
+
+
+def _statement_kinds(doc: IxDoc) -> dict:
+    """1-based page -> the primary statements printed on it."""
+    from . import statements
+    out = {}
+    for i in statements.statement_pages(doc.page_text):
+        k = statements.page_kinds(doc.page_text[i]) or {statements.page_statement(doc.page_text[i])}
+        out[i + 1] = k - {""}
+    return out
 
 
 def _fact_dict(f: Fact, units: dict[str, str]) -> dict:
@@ -167,21 +188,25 @@ def extract(doc: IxDoc) -> dict:
         by_local.setdefault(f.local, []).append(f)
 
     metrics = {}
+    kinds = _statement_kinds(doc)
     for key, (it, en, kind, concepts) in METRICS.items():
         found = []
+        home = _home(key, kind)
         for concept in concepts:
             facts = by_local.get(concept, [])
-            cur = _pick([f for f in facts if per.role(f) == "cur"], doc.page_fact_count)
+            cur = _pick([f for f in facts if per.role(f) == "cur"], doc.page_fact_count, kinds, home)
             if cur is None:
                 continue
-            prev = _pick([f for f in facts if per.role(f) == "prev"], doc.page_fact_count)
+            prev = _pick([f for f in facts if per.role(f) == "prev"], doc.page_fact_count, kinds, home)
             found.append((cur, prev))
             if key != "revenue":
                 break
         if found:
             # revenue: the total of the concepts the filing tags (American Express: revenues net of interest expense,
             # 52.9bn, beside revenue from contracts with customers, 34.2bn)
-            cur, prev = max(found, key=lambda cp: cp[0].value or 0) if key == "revenue" else found[0]
+            # (the same total under two concepts: the one printed on the income statement)
+            cur, prev = max(found, key=lambda cp: (cp[0].value or 0, home in kinds.get(cp[0].page, ()), cp[0].page in kinds)) \
+                if key == "revenue" else found[0]
             metrics[key] = {"key": key, "it": it, "en": en, "kind": kind,
                             "cur": _fact_dict(cur, doc.units), "prev": _fact_dict(prev, doc.units) if prev else None}
     # extension concepts (a bank's "isp:GrossIncome"): recognise the line by the label of its table row
@@ -199,11 +224,11 @@ def extract(doc: IxDoc) -> dict:
             if key in missing and role and (METRICS[key][2] == "stock") == bool(doc.contexts[f.context].instant):
                 by_label.setdefault(key, {}).setdefault(role, []).append(f)
         for key, roles in by_label.items():
-            cur = _pick(roles.get("cur", []), doc.page_fact_count)
+            it, en, kind, _ = METRICS[key]
+            cur = _pick(roles.get("cur", []), doc.page_fact_count, kinds, _home(key, kind))
             if cur is None:
                 continue
-            prev = _pick(roles.get("prev", []), doc.page_fact_count)
-            it, en, kind, _ = METRICS[key]
+            prev = _pick(roles.get("prev", []), doc.page_fact_count, kinds, _home(key, kind))
             metrics[key] = {"key": key, "it": it, "en": en, "kind": kind,
                             "cur": _fact_dict(cur, doc.units), "prev": _fact_dict(prev, doc.units) if prev else None}
     currency = next((m["cur"]["unit"] for m in metrics.values() if m["kind"] in ("flow", "stock") and m["cur"]["unit"]), "")
