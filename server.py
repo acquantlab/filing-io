@@ -427,7 +427,10 @@ VIEW_CSP = ("sandbox allow-same-origin; default-src 'none'; img-src 'self' data:
 @app.get("/api/doc/{aid}/view", response_class=HTMLResponse)
 def view(aid: str):
     _analysis(aid)
-    return FileResponse(pipeline.DOCS / aid / "view.html", media_type="text/html",
+    p = pipeline.DOCS / aid / "view.html"
+    if not p.exists():
+        raise HTTPException(404)
+    return FileResponse(p, media_type="text/html",
                         headers={"Content-Security-Policy": VIEW_CSP, "Cache-Control": "no-store"})
 
 

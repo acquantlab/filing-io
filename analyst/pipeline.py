@@ -606,7 +606,7 @@ def sweep() -> None:
     for d in DOCS.iterdir():
         try:
             if d.name == "uploads":
-                for f in d.glob("*.bin"):
+                for f in d.iterdir():                                   # files and any half-written .tmp
                     if f.stat().st_mtime < limit:
                         f.unlink()
                 continue

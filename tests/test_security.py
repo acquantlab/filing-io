@@ -259,6 +259,12 @@ def test_document_view_runs_nothing_and_links_nowhere(doc):
     csp = r.headers["content-security-policy"]
     assert "sandbox allow-same-origin" in csp and "default-src 'none'" in csp and "allow-scripts" not in csp
     assert "frame-ancestors 'self'" in csp and "form-action 'none'" in csp
+    v = pipeline.DOCS / doc["id"] / "view.html"                  # the page gone (swept): not found, not a server error
+    v.rename(v.with_suffix(".bak"))
+    try:
+        assert TestClient(server.app).get(f"/api/doc/{doc['id']}/view").status_code == 404
+    finally:
+        v.with_suffix(".bak").rename(v)
 
 
 def test_security_headers_and_unknown_hosts(monkeypatch):
