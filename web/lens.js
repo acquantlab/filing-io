@@ -26,13 +26,16 @@ export class Lens {
     this.bv = { x: 0, y: 0 };
   }
 
-  // follow a moving goal with a critically damped spring: it glides, and never bounces
+  // follow a moving goal with a critically damped spring: it glides, and never bounces. The spring is stepped at
+  // most 1/120 s at a time: in one step of a slow frame (from about 1/30 s) it would swing wider at every frame
   update(goal, dt) {
     dt = Math.max(1e-4, Math.min(dt, 0.05));
-    const k = 360, c = 2 * Math.sqrt(k);
-    this.bv.x += (k * (goal.x - this.x) - c * this.bv.x) * dt;
-    this.bv.y += (k * (goal.y - this.y) - c * this.bv.y) * dt;
-    this.x += this.bv.x * dt; this.y += this.bv.y * dt;
+    const k = 360, c = 2 * Math.sqrt(k), n = Math.ceil(dt * 120), h = dt / n;
+    for (let i = 0; i < n; i++) {
+      this.bv.x += (k * (goal.x - this.x) - c * this.bv.x) * h;
+      this.bv.y += (k * (goal.y - this.y) - c * this.bv.y) * h;
+      this.x += this.bv.x * h; this.y += this.bv.y * h;
+    }
   }
 
   // ctx is in document coordinates
