@@ -30,9 +30,12 @@ with no AI. It compares every statement figure with the value the company filed 
 | Documents | Figures equal to the filed value | Main lines found |
 |---|---|---|
 | 269 10-K PDFs (2015–2023, 32 companies) | 100% (11,851 / 11,851) | 100% (8,214 / 8,214) |
-| 56 10-Qs and earnings releases | 100% (1,959 / 1,959) | 100% (1,353 / 1,353) |
+| 54 10-Qs and earnings releases | 100% (1,959 / 1,959) | 100% (1,353 / 1,353) |
 | 47 10-Ks never seen before | 100% (1,874 / 1,874) | 99.8% (1,308 / 1,310) |
-| 29 releases read only with OCR | 100% (819 / 819) | 100% (567 / 567) |
+| 27 releases read only with OCR | 100% (825 / 825) | 100% (567 / 567) |
+
+Measured on 11 December 2026. FinanceBench also lists two PG&E 8-Ks as earnings releases: they report other
+events and hold no statements, so they are not counted.
 
 Here "100%" means no error is left on these documents. It does not mean no error is possible: an unusual layout can
 still leave a line unread. The page of every figure is shown so that it can be checked.

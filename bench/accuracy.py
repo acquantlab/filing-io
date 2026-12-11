@@ -14,8 +14,9 @@ filed in XBRL with the SEC for the same period, in the same 10-K (data.sec.gov c
 
 usage:  .venv/bin/python bench/accuracy.py [latest | YEAR ... | DOC_NAME ... | quarterly]
         (default: the latest 10-K of each company; e.g. 2019 2020, or APPLE_2022_10K). JOBS=4 processes.
-        quarterly: the 10-Q reports and earnings releases (55), against the values filed for the same quarter (or
-        year to date) in the 10-Q or 10-K of that period; the period is the one the app reads (3M, 6M, 9M, FY).
+        quarterly: the 10-Q reports and earnings releases (56; two PG&E 8-Ks among them hold no statements),
+        against the values filed for the same quarter (or year to date) in the 10-Q or 10-K of that period; the
+        period is the one the app reads (3M, 6M, 9M, FY).
 Needs the network (raw.githubusercontent.com, data.sec.gov); files are cached in bench/.cache. SEC asks for a
 User-Agent naming you: set FILINGIO_SEC_UA="Your Name you@example.com" (as for the server).
 """
