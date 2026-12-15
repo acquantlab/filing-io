@@ -37,15 +37,11 @@ MAX_URL_DOC = 60_000_000
 SEC_TIME = 180                 # seconds for one download, however slowly the bytes arrive
 URL_TIME = 60
 MAX_REDIRECTS = 3
-BROWSER_UA = "Mozilla/5.0 (compatible; filing.io; +https://filing.io)"
+BROWSER_UA = "Mozilla/5.0 (compatible; filing.io; +https://github.com/acquantlab/filing-io-app)"
 
 
 class SourceError(Exception):
-    """A failure to show the user; `cost` is what an AI call already spent before it failed (USD)."""
-
-    def __init__(self, message: str = "", cost: float = 0.0):
-        super().__init__(message)
-        self.cost = cost
+    """A failure to show the user."""
 
 
 _client: Optional[httpx.Client] = None
@@ -136,7 +132,7 @@ def _get(url: str, *, max_bytes: int, seconds: float, public: bool) -> bytes:
             if not is_sec(url):
                 raise SourceError(ui("Indirizzo non consentito.", "Address not allowed."))
             _sec_wait()
-            headers["User-Agent"] = config.SEC_USER_AGENT
+            headers["User-Agent"] = config.sec_user_agent()
             target = u
         try:
             with client().stream("GET", target, headers=headers, extensions=ext) as r:

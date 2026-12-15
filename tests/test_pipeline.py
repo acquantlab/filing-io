@@ -90,8 +90,11 @@ def test_pdf(tmp_path):
     assert (tmp_path / "p1.jpg").exists()
 
 
-def test_sec_user_agent_names_a_contact():
-    assert "@" in config.SEC_USER_AGENT
+def test_sec_user_agent_names_the_app():
+    # SEC refuses generic clients (python-httpx) and a github.com address (both 403), and accepts a named app without
+    # an email (checked Dec 2026)
+    ua = config.sec_user_agent()
+    assert ua == "filing.io (open-source app)" and "github.com" not in ua
 
 
 def test_statement_labels_us_only():

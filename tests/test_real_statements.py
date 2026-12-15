@@ -6,13 +6,12 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).parent))
-from analyst import ai, generic, pipeline, statements as S  # noqa: E402
+from analyst import generic, pipeline, statements as S  # noqa: E402
 
 
 @pytest.fixture
 def no_ai(monkeypatch, tmp_path):
     monkeypatch.setattr(pipeline, "DOCS", tmp_path / "docs")
-    monkeypatch.setattr(ai.config, "OPENROUTER_API_KEY", "")
 
 
 def _pdf(path: Path, pages: list[list[tuple]]) -> bytes:

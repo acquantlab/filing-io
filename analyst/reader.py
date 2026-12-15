@@ -140,20 +140,20 @@ def _sentences(text: str) -> list[str]:
 
 def contextualize(title: str, page_texts: dict[int, str], total_pages: int, figures: dict[str, dict],
                   findings: Optional[list[str]] = None, notes: str = "", web: bool = True,
-                  labels: Optional[dict] = None) -> tuple[Optional[dict], float]:
+                  labels: Optional[dict] = None) -> Optional[dict]:
     """page_texts: {page number: text} of the pages given to the model; figures: {id: {label, display, pages}}.
-    Returns (the validated context or None, the cost of the call in USD)."""
+    Returns the validated context, or None."""
     findings = findings or []
-    res, cost = ai.call(_prompt(title, page_texts, total_pages, figures, findings, notes, web, labels), CONTEXT_SCHEMA,
+    res = ai.call(_prompt(title, page_texts, total_pages, figures, findings, notes, web, labels), CONTEXT_SCHEMA,
                         max_tokens=8000, web=web)
     if not res:
-        return None, cost
+        return None
     urls = res.get("_search_urls") or []
     if not web or not urls:
         res["news"] = []                 # news only with addresses the search itself returned, never from memory
     out = validate(res, page_texts, figures, findings, notes, urls)
     out["web"] = web
-    return out, cost
+    return out
 
 
 def _list(v) -> list:

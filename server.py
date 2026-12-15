@@ -1,10 +1,11 @@
-"""filing.io web server.
+"""filing.io: the local server the page talks to. It runs on the user's own computer and answers only there.
 
-Serves the page and the API the page (and later the iOS app) calls. Documents are read by rules; the AI only adds
-context on request. Everything that costs something (a reading, an AI context, a download) needs an account; readings
-and AI contexts count against its daily quota (usage.py). An analysis opens by its link without one.
+Documents are read by rules; the AI the user brings (ai.py) only adds context on request. The server answers only
+the names of this computer (127.0.0.1, localhost), so another site cannot reach it through its own name (DNS
+rebinding), and the API refuses requests sent by a page of another site (cross-site request forgery). The settings
+can be changed from the page, but no key is ever sent back to it.
 
-Run: uvicorn server:app --host 0.0.0.0 --port 8000 --proxy-headers   (behind Caddy, see DEPLOY.md)
+Start it with launch.py (or the app icon the installer makes). For development: python server.py
 """
 from __future__ import annotations
 
@@ -21,25 +22,26 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Optional
 from urllib.parse import quote
 
-from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 
-import auth
-import usage
-from analyst import ai, config, pdfreport, pipeline, pptx_report, sources, themes, xlsx_export
+from analyst import ai, config, pdfreport, pipeline, pptx_report, settings, sources, themes, xlsx_export
 from analyst.i18n import LANGS, NATIVE, accept_lang, set_ui, ui, ui_lang, using_ui
 
 log = logging.getLogger("filingio")
 ROOT = Path(__file__).resolve().parent
 WEB = ROOT / "web"
 UI_COOKIE = "ui_lang"
-LOCAL_HOSTS = ("localhost", "127.0.0.1", "[::1]", "testserver")    # FILINGIO_HOSTS unset: local development
+LOCAL_HOSTS = (*config.HOSTS, "testserver")
 MAX_JSON = 64_000
+USER = "local"                     # one user: the owner of the computer
+QUIT = threading.Event()           # set by the page's Quit; launch.py then stops the server
+last_seen = time.monotonic()       # the last request of the page (it asks every minute while it is open)
+
 
 @asynccontextmanager
 async def lifespan(_app):
@@ -54,30 +56,46 @@ pool = ThreadPoolExecutor(max_workers=config.WORKERS)
 jobs: dict[str, dict] = {}
 jobs_lock = threading.Lock()
 JOB_TTL = 3600
-FREE_FAILURE_S = 30         # a job that fails sooner gives its quota back; a longer one used real work (OCR, downloads)
 
 
 # ---------------------------------------------------------------- every request
 
-def _csp() -> str:
-    supabase = config.SUPABASE_URL
-    return ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
-            f"font-src 'self'; connect-src 'self'{' ' + supabase if supabase else ''}; frame-src 'self'; "
-            "frame-ancestors 'self'; base-uri 'none'; form-action 'self'; object-src 'none'")
+CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
+       "font-src 'self'; connect-src 'self'; frame-src 'self'; frame-ancestors 'self'; base-uri 'none'; "
+       "form-action 'self'; object-src 'none'")
+
+
+def _from_this_page(request: Request) -> bool:
+    """False for a request a page of another site made the browser send (another site, or another port of this
+    computer). Browsers say where a request comes from (Sec-Fetch-Site; Origin on every POST); programs that are not
+    browsers send neither, and run on this computer anyway."""
+    site = request.headers.get("sec-fetch-site")
+    if site is not None and site not in ("same-origin", "none"):
+        return False
+    origin = request.headers.get("origin")
+    if origin is not None and origin.lower() != f"http://{request.headers.get('host', '')}".lower():
+        return False
+    return True
 
 
 @app.middleware("http")
 async def guard(request: Request, call_next):
-    # only the site's own host names (a DNS name pointed at the server by someone else is refused)
+    global last_seen
+    # only this computer's own names (a DNS name pointed at 127.0.0.1 by another site is refused)
     host = (request.headers.get("host") or "").rsplit(":", 1)[0].lower()
-    if host not in (config.HOSTS or LOCAL_HOSTS) and request.url.path != "/healthz":
+    if host not in LOCAL_HOSTS:
         return Response("unknown host", status_code=421)
+    path = request.url.path
+    if path.startswith("/api/") and not _from_this_page(request):
+        return JSONResponse({"detail": "cross-site request refused"}, status_code=403)
     # bodies are small JSON, or one upload: the size is checked before anything reads them
     if request.method not in ("GET", "HEAD", "OPTIONS"):
-        limit = config.MAX_UPLOAD + 100_000 if request.url.path == "/api/upload" else MAX_JSON
+        limit = config.MAX_UPLOAD + 100_000 if path == "/api/upload" else MAX_JSON
         size = request.headers.get("content-length")
         if size is None or not size.isdigit() or int(size) > limit:
             return JSONResponse({"detail": ui("Richiesta troppo grande.", "Request too large.")}, status_code=413)
+    if path.startswith("/api/"):
+        last_seen = time.monotonic()
     chosen = request.cookies.get(UI_COOKIE, "")
     set_ui(chosen if chosen in LANGS else accept_lang(request.headers.get("accept-language", "")))
     resp = await call_next(request)
@@ -85,32 +103,13 @@ async def guard(request: Request, call_next):
     h.setdefault("X-Content-Type-Options", "nosniff")
     h.setdefault("Referrer-Policy", "same-origin")
     h.setdefault("X-Frame-Options", "SAMEORIGIN")
+    h.setdefault("Cross-Origin-Opener-Policy", "same-origin")
+    h.setdefault("Cross-Origin-Resource-Policy", "same-origin")
     h.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
-    h.setdefault("Content-Security-Policy", _csp())
-    if request.url.path.startswith("/api/"):
+    h.setdefault("Content-Security-Policy", CSP)
+    if path.startswith("/api/"):
         h.setdefault("Cache-Control", "no-store")
     return resp
-
-
-def client_ip(request: Request) -> str:
-    # behind Caddy, uvicorn --proxy-headers puts the visitor's address here
-    return request.client.host if request.client else "?"
-
-
-def limit(request: Request, name: str, per_hour: int) -> None:
-    if not usage.limiter.hit(name, client_ip(request), per_hour):
-        raise HTTPException(429, ui("Troppe richieste: riprova più tardi.", "Too many requests: try again later."))
-
-
-def current_user(request: Request) -> Optional[auth.User]:
-    return auth.from_header(request.headers.get("authorization", ""))
-
-
-def need_user(request: Request) -> auth.User:
-    user = current_user(request)
-    if not user:
-        raise HTTPException(401, ui("Accedi per continuare.", "Sign in to continue."))
-    return user
 
 
 async def json_body(request: Request) -> dict:
@@ -135,14 +134,10 @@ def _version() -> str:
     return str(int(max(p.stat().st_mtime for p in WEB.glob("*.*"))))
 
 
-def _page(title: str = "", description: str = "", noindex: bool = False) -> HTMLResponse:
+def _page(title: str = "") -> HTMLResponse:
     page = (WEB / "index.html").read_text(encoding="utf-8")
     page = (page.replace("__V__", _version()).replace("__UI__", ui_lang())
-            .replace("__SUPABASE_URL__", html.escape(config.SUPABASE_URL))
-            .replace("__SUPABASE_KEY__", html.escape(config.SUPABASE_ANON_KEY))
-            .replace("__TITLE__", html.escape(title or "filing.io — SEC filings, read and cited"))
-            .replace("__DESCRIPTION__", html.escape(description or "Reads a US company's filings figure by figure, and cites the page of every one."))
-            .replace("__ROBOTS__", "noindex" if noindex else "index,follow"))
+            .replace("__TITLE__", html.escape(title or "filing.io — SEC filings, read and cited")))
     return HTMLResponse(page, headers={"Cache-Control": "no-store"})
 
 
@@ -153,33 +148,76 @@ def index():
 
 @app.get("/a/{aid}", response_class=HTMLResponse)
 def analysis_page(aid: str):
-    """An analysis by its address: the same page, with the title of the analysis (shared links, search engines)."""
     a = pipeline.load(aid)
-    if not a:
-        return _page(noindex=True)
-    return _page(f"{a.get('title', '')} — filing.io", a.get("subtitle", ""), noindex=bool(a.get("private")))
+    return _page(f"{a.get('title', '')} — filing.io" if a else "")
 
 
 @app.get("/healthz")
 def healthz():
-    return {"ok": True}
+    return {"ok": True, "app": "filing.io"}
 
 
 @app.get("/api/status")
-def status(request: Request):
-    user = current_user(request)
-    out = {"ai": ai.available() and usage.ai_open(), "langs": [{"code": c, "name": NATIVE[c]} for c in LANGS],
-           "accounts": auth.enabled(), "user": None}
-    if user:
-        out["user"] = {"email": user.email, "plan": user.plan, "admin": user.admin, **usage.status(user)}
-    return out
+def status():
+    return {"ai": ai.available(), "ai_name": ai.provider_name(), "ai_web": ai.can_search(),
+            "langs": [{"code": c, "name": NATIVE[c]} for c in LANGS]}
+
+
+@app.get("/api/ping")
+def ping():
+    """The open page says it is there (launch.py quits a while after the last page is closed)."""
+    return {"ok": True}
+
+
+# ---------------------------------------------------------------- settings
+
+@app.get("/api/settings")
+def get_settings():
+    """The AI and the SEC contact as the settings sheet shows them: never a key, only whether one is saved."""
+    return {"ai": ai.status(), "sec_email": settings.load().get("sec_email", "")}
+
+
+@app.post("/api/settings")
+async def set_settings(request: Request):
+    body = await json_body(request)
+    if "provider" in body:
+        pid = body.get("provider")
+        key, model = body.get("key"), body.get("model")
+        if (pid is not None and not isinstance(pid, str)) or (key is not None and not isinstance(key, str)) \
+                or (model is not None and not isinstance(model, str)):
+            raise _bad()
+        try:
+            ai.choose(pid, key=key or None, model=model, remove_key=body.get("remove_key") is True)
+        except ValueError as e:
+            raise HTTPException(400, {"key": ui("Chiave non valida.", "Invalid key."),
+                                      "model": ui("Nome del modello non valido.", "Invalid model name.")}.get(str(e), ui("richiesta non valida", "invalid request")))
+    if "sec_email" in body:
+        email = body.get("sec_email")
+        if not isinstance(email, str) or (email.strip() and not settings.EMAIL.fullmatch(email.strip())):
+            raise HTTPException(400, ui("Email non valida.", "Invalid email."))
+        settings.update(lambda d: d.__setitem__("sec_email", email.strip()))
+    return get_settings()
+
+
+@app.post("/api/settings/test")
+async def test_ai():
+    """One tiny request to the AI chosen, to check the key or the sign-in."""
+    try:
+        return {"ok": True, "name": await run_in_threadpool(ai.test)}
+    except ai.AIError as e:
+        return {"ok": False, "error": str(e)}
+
+
+@app.post("/api/quit")
+def quit_app():
+    QUIT.set()
+    return {"ok": True}
 
 
 # ---------------------------------------------------------------- search
 
 @app.get("/api/search")
-def search(request: Request, q: str, user: auth.User = Depends(need_user)):
-    limit(request, "search", config.SEARCHES_PER_HOUR)
+def search(q: str):
     q = q.strip()[:80]
     if not q:
         return {"sec": []}
@@ -190,9 +228,8 @@ def search(request: Request, q: str, user: auth.User = Depends(need_user)):
 
 
 @app.get("/api/documents")
-def documents(request: Request, query: str, user: auth.User = Depends(need_user)):
+def documents(query: str):
     """The filings of a company to choose from (annual, quarterly, results, prospectuses)."""
-    limit(request, "search", config.SEARCHES_PER_HOUR)
     if not query.strip():
         raise _bad()
     try:
@@ -208,9 +245,8 @@ def _sec_url(url: str) -> str:
 
 
 @app.get("/api/original")
-def original(request: Request, query: str = "", url: str = "", form: str = "", user: auth.User = Depends(need_user)):
+def original(query: str = "", url: str = "", form: str = ""):
     """The original filing behind a search result, as published on SEC EDGAR."""
-    limit(request, "download", config.DOWNLOADS_PER_HOUR)
     query = query.strip()[:80]
     try:
         f = {"url": _sec_url(url), "form": form[:12]} if url else sources.sec_latest(query)
@@ -229,27 +265,24 @@ def original(request: Request, query: str = "", url: str = "", form: str = "", u
 
 # ---------------------------------------------------------------- jobs
 
-def _start(user: auth.User, req: dict, quota: str, day: str) -> str:
-    """Starts (or joins) a job for the user. The quota was already counted on `day`; it is given back if the job fails
-    without having cost anything (an AI call already billed stays counted, and its cost is added to the day's spend)."""
-    key = hashlib.sha256(json.dumps(req | {"u": user.id}, sort_keys=True).encode()).hexdigest()
+def running() -> int:
+    return sum(j["status"] == "running" for j in list(jobs.values()))
+
+
+def _start(req: dict) -> str:
+    """Starts a job (or joins the same one already running)."""
+    key = hashlib.sha256(json.dumps(req, sort_keys=True).encode()).hexdigest()
     now = time.time()
     with jobs_lock:
         for old in [k for k, j in jobs.items() if j["status"] != "running" and now - j["t"] > JOB_TTL]:
             del jobs[old]
         same = next((j for j in jobs.values() if j["key"] == key and j["status"] == "running"), None)
-        running = [j for j in jobs.values() if j["status"] == "running"]
-        if same is None and (sum(j["user"] == user.id for j in running) >= config.MAX_JOBS_PER_USER and not user.admin):
-            usage.give_back(user, quota, day)
-            raise HTTPException(429, ui("Hai già due letture in corso: aspetta che finiscano.", "You already have two readings running: wait for them to finish."))
-        if same is None and len(running) >= config.MAX_QUEUED_JOBS:
-            usage.give_back(user, quota, day)
-            raise HTTPException(503, ui("Il servizio è occupato: riprova tra un minuto.", "The service is busy: try again in a minute."))
         if same is not None:
-            usage.give_back(user, quota, day)                    # the same request already running: not counted twice
             return same["id"]
+        if sum(j["status"] == "running" for j in jobs.values()) >= config.MAX_QUEUED_JOBS:
+            raise HTTPException(503, ui("Troppe letture in corso: aspetta che finiscano.", "Too many readings running: wait for them to finish."))
         jid = uuid.uuid4().hex
-        job = {"id": jid, "key": key, "user": user.id, "status": "running", "step": ui("In coda", "Queued"), "progress": 0.02,
+        job = {"id": jid, "key": key, "status": "running", "step": ui("In coda", "Queued"), "progress": 0.02,
                "error": None, "analysis_id": None, "t": now}
         jobs[jid] = job
     lang_ui = ui_lang()
@@ -258,28 +291,20 @@ def _start(user: auth.User, req: dict, quota: str, day: str) -> str:
         job["step"], job["progress"] = step, p
 
     def work():
-        started = time.monotonic()
         try:
             if req["kind"] == "relang":
-                a = pipeline.relang(req["id"], req["lang"], user.id, progress)
+                a = pipeline.relang(req["id"], req["lang"], USER, progress)
             elif req["kind"] == "context":
-                _, cost = pipeline.add_context(req["id"], user.id, req["notes"], req["web"], progress)
-                usage.add_cost(user, cost)
+                pipeline.add_context(req["id"], USER, req["notes"], req["web"], progress)
                 a = {"id": req["id"]}
             else:
-                a = pipeline.run(req, user.id, progress)
+                a = pipeline.run(req, USER, progress)
             job.update(status="done", progress=1.0, step=ui("Pronto", "Ready"), analysis_id=a["id"])
         except sources.SourceError as e:
             job.update(status="error", error=str(e))
-            if e.cost:
-                usage.add_cost(user, e.cost)
-            elif time.monotonic() - started < FREE_FAILURE_S:
-                usage.give_back(user, quota, day)
         except Exception:
-            log.exception("job %s failed", req.get("kind"))         # the details stay in the server log
-            job.update(status="error", error=ui("Errore imprevisto: riprova più tardi.", "Unexpected error: try again later."))
-            if time.monotonic() - started < FREE_FAILURE_S:
-                usage.give_back(user, quota, day)
+            log.exception("job %s failed", req.get("kind"))
+            job.update(status="error", error=ui("Errore imprevisto: riprova.", "Unexpected error: try again."))
 
     def run():
         with using_ui(lang_ui):
@@ -288,25 +313,12 @@ def _start(user: auth.User, req: dict, quota: str, day: str) -> str:
     return jid
 
 
-def _take(request: Request, user: auth.User, kind: str) -> str:
-    """Counts one request against the user's daily quota (and the per-IP limit): the day it was counted on."""
-    if not user.admin:
-        limit(request, kind, config.AI_PER_HOUR if kind == "ai" else config.READINGS_PER_HOUR)
-    day = usage.take(user, kind)
-    if day is None:
-        if kind == "ai" and not usage.ai_open():
-            raise HTTPException(429, ui("Il contesto AI non è disponibile oggi: riprova domani.", "The AI context is not available today: try again tomorrow."))
-        raise HTTPException(429, ui("Hai usato le richieste di oggi: tornano a mezzanotte (UTC).",
-                                    "You have used today's requests: they come back at midnight (UTC)."))
-    return day
-
-
 def _lang(v) -> str:
     return v if v in LANGS else "en"
 
 
 @app.post("/api/analyze")
-async def analyze(request: Request, user: auth.User = Depends(need_user)):
+async def analyze(request: Request):
     body = await json_body(request)
     kind = body.get("kind")
     if kind == "sec":
@@ -323,14 +335,12 @@ async def analyze(request: Request, user: auth.User = Depends(need_user)):
         req = {"kind": "url", "url": url, "lang": _lang(body.get("lang"))}
     else:
         raise _bad()
-    day = _take(request, user, "readings")
-    return {"job": _start(user, req, "readings", day)}
+    return {"job": _start(req)}
 
 
 @app.post("/api/upload")
-async def upload(request: Request, user: auth.User = Depends(need_user)):
-    """One PDF or HTML file. The account and the quota are checked before the body is read."""
-    day = _take(request, user, "readings")
+async def upload(request: Request):
+    """One PDF or HTML file."""
     try:
         form = await request.form(max_files=1, max_fields=2)
         f = form.get("file")
@@ -338,17 +348,14 @@ async def upload(request: Request, user: auth.User = Depends(need_user)):
         lang = _lang(form.get("lang"))
         await form.close()
     except Exception:
-        usage.give_back(user, "readings", day)
         raise _bad()
     if not data or len(data) > config.MAX_UPLOAD:
-        usage.give_back(user, "readings", day)
         raise HTTPException(413, ui("File troppo grande (max 50 MB)", "File too large (max 50 MB)") if data else ui("File vuoto", "Empty file"))
     if not (data[:5] == b"%PDF-" or b"<" in data[:2048]):
-        usage.give_back(user, "readings", day)
         raise HTTPException(415, ui("Carica un PDF o un file HTML.", "Upload a PDF or an HTML file."))
     sha = hashlib.sha256(data).hexdigest()
     await run_in_threadpool(_keep_upload, sha, data)
-    return {"job": _start(user, {"kind": "upload_ref", "sha": sha, "lang": lang}, "readings", day)}
+    return {"job": _start({"kind": "upload_ref", "sha": sha, "lang": lang})}
 
 
 def _keep_upload(sha: str, data: bytes) -> None:
@@ -364,38 +371,36 @@ def _keep_upload(sha: str, data: bytes) -> None:
 
 
 @app.post("/api/relang")
-async def relang(request: Request, user: auth.User = Depends(need_user)):
+async def relang(request: Request):
     body = await json_body(request)
     aid, lang = str(body.get("id", "")), body.get("lang")
     if lang not in LANGS or not pipeline.load(aid):
         raise _bad()
-    day = _take(request, user, "readings")
-    return {"job": _start(user, {"kind": "relang", "id": aid, "lang": lang}, "readings", day)}
+    return {"job": _start({"kind": "relang", "id": aid, "lang": lang})}
 
 
 @app.post("/api/context")
-async def context(request: Request, user: auth.User = Depends(need_user)):
-    """The AI puts an analysis in context for this user: their notes, and the latest news from the web."""
+async def context(request: Request):
+    """The AI the user brings puts an analysis in context: their notes, and the latest news from the web."""
     body = await json_body(request)
     aid = str(body.get("id", ""))
     if not pipeline.load(aid):
         raise _bad()
     if not ai.available():
-        raise HTTPException(503, ui("Il contesto AI non è disponibile.", "The AI context is not available."))
+        raise HTTPException(409, ui("Nessuna AI collegata: scegline una nelle impostazioni.", "No AI connected: choose one in the settings."))
     notes = str(body.get("notes") or "").strip()[:4000]
-    day = _take(request, user, "ai")
-    return {"job": _start(user, {"kind": "context", "id": aid, "notes": notes, "web": body.get("web") is not False}, "ai", day)}
+    return {"job": _start({"kind": "context", "id": aid, "notes": notes, "web": body.get("web") is not False})}
 
 
 @app.get("/api/job/{jid}")
-def job(jid: str, user: auth.User = Depends(need_user)):
+def job(jid: str):
     j = jobs.get(jid)
-    if not j or j["user"] != user.id:
+    if not j:
         raise HTTPException(404, ui("job sconosciuto", "unknown job"))
     return {k: j[k] for k in ("id", "status", "step", "progress", "error", "analysis_id")}
 
 
-# ---------------------------------------------------------------- analyses (open by their link)
+# ---------------------------------------------------------------- analyses
 
 def _analysis(aid: str) -> dict:
     a = pipeline.load(aid)
@@ -412,8 +417,8 @@ def doc(aid: str):
 
 
 @app.get("/api/doc/{aid}/context")
-def doc_context(aid: str, user: auth.User = Depends(need_user)):
-    ctx = pipeline.load_context(aid, user.id)
+def doc_context(aid: str):
+    ctx = pipeline.load_context(aid, USER)
     if ctx is None:
         raise HTTPException(404, ui("nessun contesto AI", "no AI context"))
     return ctx
@@ -465,14 +470,13 @@ EXPORTS = {
 
 
 @app.get("/api/doc/{aid}/{what}")
-def export(request: Request, aid: str, what: str, theme: str = themes.DEFAULT, user: auth.User = Depends(need_user)):
-    """The report as PDF or PowerPoint, or the figures as Excel; with this user's AI context when they have one."""
+def export(aid: str, what: str, theme: str = themes.DEFAULT):
+    """The report as PDF or PowerPoint, or the figures as Excel; with the AI context when there is one."""
     if what not in EXPORTS:
         raise HTTPException(404, ui("formato non disponibile", "format not available"))
-    limit(request, "download", config.DOWNLOADS_PER_HOUR)
     a = _analysis(aid)
-    ctx = pipeline.load_context(aid, user.id)
-    a = {**a, "reading": ctx, "ai": bool(ctx), "ai_provider": "AI"}
+    ctx = pipeline.load_context(aid, USER)
+    a = {**a, "reading": ctx, "ai": bool(ctx), "ai_provider": (ctx or {}).get("by") or "AI"}
     name = re.sub(r"[^\w-]+", "-", a.get("title") or "report").strip("-").lower()[:80] or "report"
     theme = theme if theme in themes.THEMES else themes.DEFAULT
     media, suffix = EXPORTS[what]
@@ -487,11 +491,10 @@ ASSET_URL = re.compile(r"^https://www\.sec\.gov/Archives/edgar/data/\d+/\d{18}/[
 
 
 @app.get("/api/asset")
-def asset(request: Request, u: str):
+def asset(u: str):
     """Images printed in SEC filings (logos, charts), only from the SEC archive, only as PNG, JPEG or GIF."""
     if not ASSET_URL.match(u):
         raise HTTPException(403)
-    limit(request, "asset", config.ASSETS_PER_HOUR)
     try:
         data = sources.fetch(u, ttl=None)
     except sources.SourceError:
@@ -514,8 +517,10 @@ def _sweep_daily():
         time.sleep(86400)
 
 
+def idle_minutes() -> float:
+    return (time.monotonic() - last_seen) / 60
 
 
-if __name__ == "__main__":          # local development: python server.py
+if __name__ == "__main__":          # development: python server.py (launch.py is the app)
     import uvicorn
-    uvicorn.run(app, host="127.0.0.1", port=8000)
+    uvicorn.run(app, host="127.0.0.1", port=config.PORT)

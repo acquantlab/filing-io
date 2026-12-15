@@ -16,13 +16,12 @@ sys.path.insert(0, str(HERE))
 
 import make_fixtures  # noqa: E402
 import make_s1  # noqa: E402
-from analyst import ai, pipeline, pptx_report, xlsx_export  # noqa: E402
+from analyst import pipeline, pptx_report, xlsx_export  # noqa: E402
 
 
 @pytest.fixture
 def no_ai(monkeypatch, tmp_path):
     monkeypatch.setattr(pipeline, "DOCS", tmp_path / "docs")
-    monkeypatch.setattr(ai.config, "OPENROUTER_API_KEY", "")
 
 
 def s1(lang="en"):
@@ -102,11 +101,10 @@ def test_workbook_for_tagged_filing(no_ai, tmp_path):
     assert charts and any("Risultati" in tx for tx in texts)
 
 
-def test_export_routes(no_ai, signed_in):
+def test_export_routes(no_ai):
     import server
     a = s1()
-    client = TestClient(server.app, headers=signed_in())
-    assert TestClient(server.app).get(f"/api/doc/{a['id']}/data.xlsx").status_code == 401      # downloads need an account
+    client = TestClient(server.app)
     r = client.get(f"/api/doc/{a['id']}/report.pptx", params={"theme": "dark"})
     assert r.status_code == 200 and r.headers["content-type"].startswith("application/vnd.openxmlformats-officedocument.presentationml")
     assert 'filename="example-ai-pbc-slides-en.pptx"' in r.headers["content-disposition"] and r.content[:2] == b"PK"
@@ -133,7 +131,7 @@ def test_tagged_quarter_is_named_as_the_issuer_names_it(no_ai):
     assert {c["key"]: c for c in a["card"]}["revenue"]["vs"] == "3° trim. es. 2024"
 
 
-def test_downloads_named_in_any_script(no_ai, signed_in):
+def test_downloads_named_in_any_script(no_ai):
     # headers are Latin-1: a Japanese or Greek name used to make the download fail with HTTP 500
     import server
     for name, plain, fallback in (("日本電産-report-en.pdf", "report-en.pdf", "report"), ("Société-Générale-data-it.xlsx", "Societe-Generale-data-it.xlsx", "data"),
@@ -146,7 +144,7 @@ def test_downloads_named_in_any_script(no_ai, signed_in):
     a = s1()
     a["title"] = "日本電産株式会社"
     (pipeline.DOCS / a["id"] / "analysis.json").write_text(json.dumps(a, ensure_ascii=False), encoding="utf-8")
-    client = TestClient(server.app, headers=signed_in())
+    client = TestClient(server.app)
     for what in ("report.pdf", "report.pptx", "data.xlsx"):
         r = client.get(f"/api/doc/{a['id']}/{what}")
         assert r.status_code == 200, what

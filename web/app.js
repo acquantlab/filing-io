@@ -60,54 +60,31 @@ const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 // from 960 px up an analysis is read on the page with the lens; below, it is the statements and the result card
 const narrow = matchMedia("(max-width: 959.98px)");
 
-// ------------------------------------------------------------------ account (Supabase Auth)
+// ------------------------------------------------------------------ the app on this computer
 
-const SB_URL = document.documentElement.dataset.supabaseUrl || "";
-const SB_KEY = document.documentElement.dataset.supabaseKey || "";
-const sb = SB_URL && SB_KEY && window.supabase
-  ? supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } })
-  : null;
-
-const state = { status: null, session: null, analysis: null, context: null, director: null };
-
-async function token() {
-  if (!sb) return null;
-  const { data } = await sb.auth.getSession();
-  state.session = data.session;
-  return data.session?.access_token || null;
-}
+const state = { status: null, settings: null, analysis: null, context: null, director: null };
 
 class HttpError extends Error {
   constructor(message, status) { super(message); this.status = status; }
 }
 
-// an error response is {detail}; 401 opens the sign-in dialog (unless the call is silent), 429 is a message like any other
-async function failure(r, silent) {
+// an error response is {detail}; a network error means the app was closed
+async function failure(r) {
   let msg = r.statusText || `HTTP ${r.status}`;
   try { msg = (await r.json()).detail || msg; } catch {}
-  if (r.status === 401 && !silent) openSignIn(true);
   return new HttpError(msg, r.status);
 }
 
-async function authFetch(path, opts = {}) {
-  const t = await token();
-  const headers = { ...(opts.headers || {}), ...(t ? { Authorization: `Bearer ${t}` } : {}) };
-  return fetch(path, { ...opts, headers });
+async function call(path, opts = {}) {
+  try { return await fetch(path, opts); } catch { throw new HttpError(tr("offline"), 0); }
 }
 
-async function api(path, { silent, ...opts } = {}) {
-  const r = await authFetch(path, opts);
-  if (!r.ok) throw await failure(r, silent);
+async function api(path, opts = {}) {
+  const r = await call(path, opts);
+  if (!r.ok) throw await failure(r);
   return r.json();
 }
 const postJSON = (path, body) => api(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-
-// an action that needs an account: with no session the sign-in dialog opens instead of the call
-function needAccount() {
-  if (!sb || state.session) return true;
-  openSignIn(true);
-  return false;
-}
 
 function show(id) {
   for (const s of document.querySelectorAll(".screen")) s.hidden = s.id !== id;
@@ -115,107 +92,113 @@ function show(id) {
   $("#bar-reader").hidden = $("#progress").hidden = id !== "reader";
 }
 
-// the top right: the AI state, then sign in, or the account with what is left today
-const left = (q) => q.limit == null ? "∞" : `${Math.max(0, q.limit - q.used)}/${q.limit}`;
-function renderAccount() {
-  const u = state.status?.user, signedIn = !!state.session;
+// the top right: the AI in use; a click opens the settings
+function renderStatus() {
+  const on = !!state.status?.ai;
   $("#ai-state").hidden = !state.status;
-  $("#ai-state").dataset.on = String(!!state.status?.ai);
-  $("#ai-text").textContent = tr(state.status?.ai ? "ai_on" : "ai_off");
-  $("#acct-note").hidden = !!sb; $("#acct-note").textContent = tr("acct_off");
-  $("#sign-in").hidden = signedIn; $("#sign-in").disabled = !sb;
-  $("#sign-out").hidden = !signedIn;
-  $("#acct-email").hidden = !signedIn; $("#acct-email").textContent = u?.email || state.session?.user?.email || "";
-  const quota = $("#acct-quota");
-  quota.hidden = !signedIn || !u;
-  if (u) {
-    quota.textContent = u.admin ? tr("admin") : tr("quota", left(u.readings), left(u.ai));
-    quota.title = u.admin ? "" : tr("quota_title");
-  }
+  $("#ai-state").dataset.on = String(on);
+  $("#ai-text").textContent = tr(on ? "ai_on" : "ai_off");
+  $("#ai-state").title = on ? state.status.ai_name : "";
 }
 
 async function refreshStatus() {
-  try { state.status = await api("/api/status", { silent: true }); } catch { state.status = null; }
-  renderAccount();
+  try { state.status = await api("/api/status"); } catch { state.status = null; }
+  renderStatus();
 }
 
-const authBox = $("#auth");
-function authMessage(text, ok = false) {
-  $("#auth-msg").hidden = ok || !text; $("#auth-ok").hidden = !ok || !text;
-  (ok ? $("#auth-ok") : $("#auth-msg")).textContent = text || "";
+// the open page tells the app it is there: the app closes itself a while after the last page is closed
+setInterval(() => { fetch("/api/ping").catch(() => {}); }, 60_000);
+
+// ------------------------------------------------------------------ settings
+
+const setBox = $("#settings");
+const provider = () => state.settings?.ai.providers.find((p) => p.id === $("#set-provider").value);
+
+function setMessage(text, error = false) {
+  $("#set-msg").textContent = text || "";
+  $("#set-msg").classList.toggle("error", error);
 }
-function authError(err) {
-  const m = err?.message || "";
-  authMessage(/not confirmed/i.test(m) ? tr("msg_unconfirmed") : /invalid login|invalid credentials/i.test(m) ? tr("msg_bad") : m);
+
+function renderProvider() {
+  const p = provider();
+  $("#set-help").textContent = p ? tr("help_" + p.id) : "";
+  $("#set-help").hidden = !p;
+  const st = [];
+  if (p?.cli) st.push(tr(p.installed ? "st_found" : "st_missing"));
+  if (p?.signed_in) st.push(tr("st_signed_in"));
+  if (p?.key_from_env) st.push(tr("st_key_env", p.id === "anthropic" ? "ANTHROPIC_API_KEY" : "OPENROUTER_API_KEY"));
+  else if (p?.has_key) st.push(tr("st_key_saved"));
+  $("#set-state").textContent = st.join(" ");
+  $("#set-state").hidden = !st.length;
+  $("#set-key-row").hidden = !p || p.cli || p.key_from_env;
+  $("#set-key").value = "";
+  $("#set-key").placeholder = tr(p?.has_key ? "set_key_keep" : "set_key_ph");
+  $("#set-key-remove").hidden = !p?.has_key || p.key_from_env;
+  $("#set-model-row").hidden = !p;
+  $("#set-model").value = p?.model || "";
+  $("#set-model").placeholder = tr("set_model_ph", p?.default_model || "");
+  $("#set-test").hidden = !p;
 }
-function openSignIn(needed = false) {
-  if (!sb) { toast(tr("acct_off")); return; }
-  authMessage(needed ? tr("need_signin") : "", true);
-  if (!authBox.open) authBox.showModal();
-  $("#auth-email").focus();
+
+function renderSettings() {
+  const s = state.settings;
+  $("#set-provider").innerHTML = `<option value="">${esc(tr("prov_none"))}</option>` +
+    s.ai.providers.map((p) => `<option value="${esc(p.id)}">${esc(tr("prov_" + p.id))}</option>`).join("");
+  $("#set-provider").value = s.ai.chosen || "";
+  $("#set-email").value = s.sec_email || "";
+  renderProvider();
 }
-function credentials() {
-  const email = $("#auth-email").value.trim(), password = $("#auth-pw").value;
-  if (!email || !password) { authMessage(tr("msg_fields")); return null; }
-  return { email, password };
+
+async function openSettings() {
+  setMessage("");
+  try { state.settings = await api("/api/settings"); } catch (err) { toast(err.message); return; }
+  renderSettings();
+  if (!setBox.open) setBox.showModal();
 }
-$("#sign-in").addEventListener("click", () => openSignIn());
-$("#auth-close").addEventListener("click", () => authBox.close());
-$("#auth-form").addEventListener("submit", async (e) => {
+
+async function saveSettings(extra = {}) {
+  const p = provider(), body = { provider: p ? p.id : null, sec_email: $("#set-email").value.trim(), ...extra };
+  const key = $("#set-key").value.trim();
+  if (p && !p.cli && key) body.key = key;
+  if (p) body.model = $("#set-model").value.trim();
+  state.settings = await postJSON("/api/settings", body);
+  renderSettings();
+  await refreshStatus();
+}
+
+$("#open-settings").addEventListener("click", openSettings);
+$("#ai-state").addEventListener("click", openSettings);
+$("#set-close").addEventListener("click", () => setBox.close());
+$("#set-provider").addEventListener("change", () => { setMessage(""); renderProvider(); });
+$("#set-form").addEventListener("submit", async (e) => {
   e.preventDefault();
-  const c = credentials();
-  if (!c) return;
-  const { error } = await sb.auth.signInWithPassword(c);
-  if (error) return authError(error);
-  $("#auth-pw").value = ""; authBox.close();
+  try { await saveSettings(); setMessage(tr("set_saved")); } catch (err) { setMessage(err.message, true); }
 });
-$("#auth-up").addEventListener("click", async () => {
-  const c = credentials();
-  if (!c) return;
-  const { data, error } = await sb.auth.signUp({ ...c, options: { emailRedirectTo: location.origin + "/" } });
-  if (error) return authError(error);
-  if (data.session) { $("#auth-pw").value = ""; authBox.close(); return; }
-  authMessage(tr("msg_created"), true);
+$("#set-key-remove").addEventListener("click", async () => {
+  try { await saveSettings({ remove_key: true }); setMessage(tr("set_saved")); } catch (err) { setMessage(err.message, true); }
 });
-$("#auth-forgot").addEventListener("click", async () => {
-  const email = $("#auth-email").value.trim();
-  if (!email) return authMessage(tr("msg_need_email"));
-  const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + "/" });
-  if (error) return authError(error);
-  authMessage(tr("msg_reset"), true);
+$("#set-test").addEventListener("click", async () => {
+  const btn = $("#set-test");
+  btn.disabled = true;
+  try {
+    await saveSettings();
+    setMessage(tr("set_testing"));
+    const r = await postJSON("/api/settings/test", {});
+    setMessage(r.ok ? tr("set_test_ok", r.name) : r.error, !r.ok);
+  } catch (err) { setMessage(err.message, true); } finally { btn.disabled = false; }
 });
-$("#sign-out").addEventListener("click", () => sb?.auth.signOut());
-
-// back from the link in the password-recovery email
-$("#newpw-form").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const password = $("#newpw-pw").value, msg = $("#newpw-msg");
-  if (!password) return;
-  const { error } = await sb.auth.updateUser({ password });
-  if (error) { msg.textContent = error.message; msg.hidden = false; return; }
-  $("#newpw-pw").value = ""; msg.hidden = true;
-  $("#newpw").close();
-  toast(tr("msg_pw_ok"));
-});
-
-if (sb) sb.auth.onAuthStateChange((event, session) => {
-  // not awaited here: the client holds its lock while it calls back
-  setTimeout(async () => {
-    const was = !!state.session;
-    state.session = session;
-    if (event === "PASSWORD_RECOVERY") $("#newpw").showModal();
-    await refreshStatus();
-    if (!session) { state.context = null; $("#r-reading").hidden = true; return; }
-    if (!was && state.analysis) loadContext(state.analysis);
-  }, 0);
+$("#set-quit").addEventListener("click", async () => {
+  try { await postJSON("/api/quit", {}); } catch { /* already closed */ }
+  setBox.close();
+  document.body.innerHTML = `<p class="closed">${esc(tr("quit_done"))}</p>`;
 });
 
 // ------------------------------------------------------------------ home
 
-// saves a file the server makes (report, slides, workbook, original document): the request carries the account's
-// token, so the answer is kept as a Blob and saved through a temporary link
+// saves a file the server makes (report, slides, workbook, original document): kept as a Blob and saved through a
+// temporary link, so an error shows as a message instead of a broken download
 async function saveFile(url, fallbackName = "") {
-  const res = await authFetch(url);
+  const res = await call(url);
   if (!res.ok) throw await failure(res);
   const cd = res.headers.get("content-disposition") || "";
   // filename* holds the real name (Greek, Japanese…); filename="…" its ASCII spelling
@@ -244,12 +227,11 @@ $("#search-form").addEventListener("submit", async (e) => {
   const q = $("#q").value.trim();
   if (!q) return;
   if (/^https?:\/\//i.test(q)) return start({ kind: "url", url: q });
-  if (!needAccount()) return;
   const seq = ++searchSeq;
   showResults(`<p class="note">${esc(tr("searching", q))}</p>`);
   let res;
   try { res = await api("/api/search?q=" + encodeURIComponent(q)); } catch (err) {
-    if (seq === searchSeq) showResults(err.status === 401 ? "" : `<p class="error">${esc(err.message)}</p>`);
+    if (seq === searchSeq) showResults(`<p class="error">${esc(err.message)}</p>`);
     return;
   }
   if (seq === searchSeq) showResults(renderResults(res));
@@ -284,7 +266,6 @@ function renderResults(res) {
 async function toggleDocs(btn) {
   const box = btn.closest(".group").querySelector(".sub");
   const open = box.hidden;
-  if (open && !needAccount()) return;
   box.hidden = !open; btn.setAttribute("aria-expanded", String(open));
   if (!open || box.dataset.loaded) return;
   const query = btn.dataset.docs;
@@ -300,19 +281,17 @@ async function toggleDocs(btn) {
     }).join("") || `<li><p class="note">${esc(tr("no_docs"))}</p></li>`;
     box.dataset.loaded = "1";
   } catch (err) {
-    box.innerHTML = err.status === 401 ? "" : `<li><p class="error">${esc(err.message)}</p></li>`;
-    box.hidden = err.status === 401; btn.setAttribute("aria-expanded", String(err.status !== 401));
+    box.innerHTML = `<li><p class="error">${esc(err.message)}</p></li>`;
   }
 }
 
 // download the original document without leaving the page
 async function downloadOriginal(btn) {
-  if (!needAccount()) return;
   btn.disabled = true;
   try {
     await saveFile(btn.dataset.orig);
   } catch (err) {
-    if (err.status !== 401) toast(tr("orig_failed") + " " + err.message);
+    toast(tr("orig_failed") + " " + err.message);
   } finally {
     btn.disabled = false;
   }
@@ -326,7 +305,7 @@ document.addEventListener("click", (e) => {
   if (b) return start(JSON.parse(b.dataset.req));
   const r = e.target.closest("[data-open]");
   if (r) openAnalysis(r.dataset.open).catch((err) => toast(err.message));
-  if (e.target.closest("#choose") && needAccount()) $("#file").click();
+  if (e.target.closest("#choose")) $("#file").click();
 });
 
 // the arrow keys move through the results, Enter reads the one in focus
@@ -354,7 +333,6 @@ addEventListener("drop", (e) => {
 file.addEventListener("change", () => { if (file.files[0]) upload(file.files[0]); file.value = ""; });
 
 async function upload(f) {
-  if (!needAccount()) return;
   const fd = new FormData();
   fd.append("file", f);
   fd.append("lang", $("#opt-lang").value);
@@ -363,7 +341,6 @@ async function upload(f) {
 }
 
 async function start(req) {
-  if (!needAccount()) return;
   req.lang = $("#opt-lang").value;
   show("loading"); loadingReset(tr("preparing"));
   try { const { job } = await postJSON("/api/analyze", req); await follow(job); } catch (err) { loadingError(err); }
@@ -498,7 +475,6 @@ document.addEventListener("keydown", (e) => {
 // The context is the user's own, kept apart from the analysis. It runs while the reading goes on; the sheet shows the result.
 
 async function openContext() {
-  if (!needAccount()) return;
   await refreshStatus();
   const on = !!state.status?.ai;
   $("#ctx-noai").hidden = on; $("#ctx-form").hidden = !on; $("#ctx-run").hidden = !on;
@@ -506,11 +482,12 @@ async function openContext() {
   if (!$("#ctx").open) $("#ctx").showModal();
 }
 $("#ctx-open").addEventListener("click", openContext);
+$("#ctx-settings").addEventListener("click", () => { $("#ctx").close(); openSettings(); });
 
 // the user's context of this analysis (404: none yet)
 async function loadContext(a) {
   let c = null;
-  try { c = await api(`/api/doc/${a.id}/context`, { silent: true }); } catch (err) { if (err.status !== 404) return; }
+  try { c = await api(`/api/doc/${a.id}/context`); } catch (err) { if (err.status !== 404) return; }
   if (state.analysis?.id !== a.id) return;                // another document was opened meanwhile
   state.context = c;
   if (c) showReading(c);
@@ -520,7 +497,7 @@ async function loadContext(a) {
 
 $("#ctx-run").addEventListener("click", async () => {
   const a = state.analysis;
-  if (!a || !needAccount()) return;
+  if (!a) return;
   $("#ctx").close();
   const status = $("#r-ctx-status"), btn = $("#ctx-open");
   status.classList.remove("error"); status.textContent = tr("ctx_wait"); status.hidden = false; btn.disabled = true;
@@ -541,7 +518,6 @@ $("#ctx-run").addEventListener("click", async () => {
     showReading(c);
     renderCard();
     openSheet(true, { top: true });
-    refreshStatus();                                       // the quota left today
   } catch (err) {
     status.textContent = err.message; status.classList.add("error");
   } finally { btn.disabled = false; }
@@ -550,7 +526,6 @@ $("#ctx-run").addEventListener("click", async () => {
 $("#lang2").addEventListener("change", async () => {
   const a = state.analysis, lang = $("#lang2").value;
   if (!a) return;
-  if (!needAccount()) { $("#lang2").value = a.lang || UI_LANG; return; }
   $("#opt-lang").value = lang;
   if (a.lang === lang) return;
   state.director?.stop();
@@ -576,7 +551,7 @@ async function openAnalysis(id, { push = true } = {}) {
   $("#r-ctx-status").hidden = true; $("#ctx-notes").value = "";
   $("#dl-orig").hidden = !SEC_DOC.test(a.source || "");
   $("#dl-orig").dataset.orig = `/api/original?${new URLSearchParams({ url: a.source || "" })}`;
-  if (state.session || !sb) loadContext(a);                // the user's context, if asked for earlier
+  loadContext(a);                                         // the user's context, if asked for earlier
   if (narrow.matches) return showStatic(a);
   await new Promise((res) => { iframe.onload = res; iframe.src = `/api/doc/${id}/view`; });
   if (state.analysis !== a) return;                    // another address was opened meanwhile
@@ -1101,16 +1076,14 @@ $("#sx-card").addEventListener("click", (e) => {
 
 // the server-made file (PDF report, PowerPoint deck, Excel figures)
 function downloadReport(a, fmt = "report.pdf") {
-  if (!needAccount()) return;
   saveFile(`/api/doc/${a.id}/${fmt}?theme=${encodeURIComponent(themeId())}`).catch((err) => {
-    if (err.status !== 401) toast(tr("orig_failed") + " " + err.message);
+    toast(tr("orig_failed") + " " + err.message);
   });
 }
 
 // ------------------------------------------------------------------ start
 
 (async () => {
-  await token();                                         // the session kept from an earlier visit
   await refreshStatus();
   renderRecent();
   await route();

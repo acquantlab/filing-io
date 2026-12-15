@@ -5,8 +5,8 @@ lxml>=5.2,<7.0
 pypdfium2>=4.30,<6.0
 pillow>=13.0,<14.0
 python-multipart>=0.0.18,<1.0
-# accounts: checks the Supabase access tokens (JWT) with Supabase's public keys
-PyJWT[crypto]>=2.8,<3.0
+# the AI context with a Claude API key or an `ant auth login` sign-in (the other AIs need nothing more)
+anthropic>=2.0,<3.0
 # the downloads: PDF report, PowerPoint deck, Excel workbook
 reportlab>=4.0,<6.0
 python-pptx>=1.0,<2.0

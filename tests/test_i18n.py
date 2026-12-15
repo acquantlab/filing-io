@@ -68,10 +68,10 @@ def test_numbers_and_dates_in_each_language():
         assert F.fmt_num(1234567.891) == "1 234 567,89"
 
 
-def test_interface_language_follows_the_page_else_the_browser(monkeypatch, signed_in):
+def test_interface_language_follows_the_page_else_the_browser(monkeypatch):
     from fastapi.testclient import TestClient
     import server
-    c = TestClient(server.app, headers=signed_in())
+    c = TestClient(server.app)
     c.cookies.set("ui_lang", "es")
     assert c.post("/api/relang", json={"id": "x", "lang": "es"}).json()["detail"] == "solicitud no válida"
     assert '<html lang="es"' in c.get("/").text

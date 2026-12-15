@@ -509,9 +509,9 @@ def load_context(aid: str, user: str) -> Optional[dict]:
         return None
 
 
-def add_context(aid: str, user: str, notes: str, web: bool, progress: Progress) -> tuple[dict, float]:
-    """The AI puts an analysis in context for one user (their notes, the latest news). Kept for that user only.
-    Returns (context, cost in USD)."""
+def add_context(aid: str, user: str, notes: str, web: bool, progress: Progress) -> dict:
+    """The AI puts an analysis in context for one user (their notes, the latest news). Kept for that user only."""
+    web = web and reader.ai.can_search()                 # news only from an AI that returns the addresses it found
     a = load(aid)
     if not a:
         raise sources.SourceError(ui("Analisi non trovata: rifai la ricerca.", "Analysis not found: search again."))
@@ -529,17 +529,18 @@ def add_context(aid: str, user: str, notes: str, web: bool, progress: Progress) 
     labels = {int(k): v for k, v in (mat.get("labels") or {}).items() if v}
     with using(a.get("lang") if a.get("lang") in LANGS else "en"):
         try:
-            res, cost = reader.contextualize(f"{a['title']} — {a['subtitle']}", {i + 1: texts[i] for i in sel}, len(texts),
+            res = reader.contextualize(f"{a['title']} — {a['subtitle']}", {i + 1: texts[i] for i in sel}, len(texts),
                                              mat.get("figures") or {}, [f.get("text", "") for f in a.get("findings", [])], notes, web,
                                              {n: labels[n] for n in labels if n - 1 in sel})
         except reader.ai.AIError as e:
-            raise sources.SourceError(str(e), e.cost)
+            raise sources.SourceError(str(e))
     if not res or not (res["summary"] or res["sections"]):
-        raise sources.SourceError(ui("L'AI non ha dato una risposta utilizzabile.", "The AI gave no usable answer."), cost)
+        raise sources.SourceError(ui("L'AI non ha dato una risposta utilizzabile.", "The AI gave no usable answer."))
     f = _ctx_file(aid, user)
     f.parent.mkdir(parents=True, exist_ok=True)
+    res["by"] = reader.ai.provider_name()
     f.write_text(json.dumps(res, ensure_ascii=False), encoding="utf-8")
-    return res, cost
+    return res
 
 
 def _fresh(aid: str) -> Optional[dict]:

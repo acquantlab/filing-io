@@ -10,7 +10,7 @@ HERE = Path(__file__).parent
 sys.path.insert(0, str(HERE))
 
 import make_s1  # noqa: E402
-from analyst import ai, ixbrl, pdfreport, pipeline, tables  # noqa: E402
+from analyst import ixbrl, pdfreport, pipeline, tables  # noqa: E402
 
 S1 = make_s1.s1().encode()
 
@@ -18,7 +18,6 @@ S1 = make_s1.s1().encode()
 @pytest.fixture
 def no_ai(monkeypatch, tmp_path):
     monkeypatch.setattr(pipeline, "DOCS", tmp_path / "docs")
-    monkeypatch.setattr(ai.config, "OPENROUTER_API_KEY", "")
 
 
 def test_pages_and_printed_numbers():
@@ -75,10 +74,10 @@ def test_report_has_no_lists_of_raw_figures(no_ai):
     assert "1° sem. 2026" in text
 
 
-def test_report_theme_is_applied(no_ai, monkeypatch, signed_in):
+def test_report_theme_is_applied(no_ai, monkeypatch):
     import server
     a = pipeline.run({"kind": "upload", "data": S1, "name": "s1.htm", "lang": "en"}, "tester", lambda *_: None)
-    client = TestClient(server.app, headers=signed_in())
+    client = TestClient(server.app)
     r = client.get(f"/api/doc/{a['id']}/report.pdf", params={"theme": "light"})
     assert r.status_code == 200 and r.content[:5] == b"%PDF-"
     assert client.get(f"/api/doc/{a['id']}/report.pdf", params={"theme": "nope"}).status_code == 200

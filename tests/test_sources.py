@@ -41,7 +41,7 @@ def test_sec(net):
     f = sources.sec_latest("NVDA")
     assert f["form"] == "10-K" and f["url"] == "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000052/nvda-20260125.htm"
     sec_calls = [c for c in net if "sec.gov" in c[0]]
-    assert all("@" in ua for _, ua in sec_calls)        # SEC requires a contact in the User-Agent
+    assert all(ua.startswith("filing.io") for _, ua in sec_calls)       # SEC refuses unnamed clients
 
 
 def test_pre_ipo_company_and_prospectus(tmp_path, monkeypatch):
@@ -73,7 +73,7 @@ def test_pre_ipo_company_and_prospectus(tmp_path, monkeypatch):
     assert f["form"] == "S-1/A" and f["url"].endswith("/000200000126000009/lumen-s1a.htm")
 
 
-def test_document_picker_sec(tmp_path, monkeypatch, signed_in):
+def test_document_picker_sec(tmp_path, monkeypatch):
     """Quarterly reports and results releases (8-K item 2.02 → exhibit 99.1), chosen from a list."""
     subs = {"cik": "0000320193", "name": "Apple Inc.", "tickers": ["AAPL"], "filings": {"recent": {
         "accessionNumber": ["0000320193-26-000020", "0000320193-26-000018", "0001140361-26-015711", "0000320193-25-000079"],
@@ -112,8 +112,6 @@ def test_document_picker_sec(tmp_path, monkeypatch, signed_in):
     monkeypatch.setattr(sources, "_client", httpx.Client(transport=httpx.MockTransport(handler)))
     monkeypatch.setattr(sources.time, "sleep", lambda s: None)
     monkeypatch.setattr(pipeline, "DOCS", tmp_path / "docs")
-    from analyst import ai
-    monkeypatch.setattr(ai.config, "OPENROUTER_API_KEY", "")
 
     res = sources.sec_documents("AAPL")
     assert res["company"] == "Apple Inc."
@@ -129,8 +127,7 @@ def test_document_picker_sec(tmp_path, monkeypatch, signed_in):
 
     import server
     from fastapi.testclient import TestClient
-    client = TestClient(server.app, headers=signed_in())
-    assert TestClient(server.app).get("/api/documents", params={"query": "AAPL"}).status_code == 401
+    client = TestClient(server.app)
     r = client.get("/api/documents", params={"query": "AAPL"})
     assert r.status_code == 200 and len(r.json()["documents"]) == 3
     # a chosen document must come from the archive it was listed from
