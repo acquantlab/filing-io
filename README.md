@@ -46,7 +46,24 @@ about 700 MB.
 
 **Systems:** macOS 13 or later, Windows 10 and 11, and Linux on x64 or arm64.
 
-**Update:** run the same install line again.
+**Updates:** automatic. The install line installs the latest version published on GitHub
+([Releases](https://github.com/acquantlab/filing-io/releases)). After that, filing.io looks for a newer version at most
+twice a day while it runs. A new version is downloaded in the background, and installed when you close filing.io. The
+next time you open it, the new version runs. If an update fails, the version you have stays. The version you have is
+shown at the bottom of Settings.
+
+**Will macOS or Windows block it?** Usually no. Gatekeeper on macOS and SmartScreen on Windows check programs that a
+browser downloaded, because the browser marks them as "downloaded from the internet". The install line downloads with
+`curl` and PowerShell, which add no such mark, so there is nothing for Gatekeeper or SmartScreen to check
+([Apple](https://support.apple.com/guide/security/sec5599b66df),
+[Palo Alto Networks Unit 42](https://unit42.paloaltonetworks.com/gatekeeper-bypass-macos)). CI tests every change on
+macOS, Windows and Linux: it installs the app, checks that no installed file carries that mark, and opens the app
+from its icon.
+
+There is one exception. Windows 11's **Smart App Control** blocks any program without a publisher's signature, whether
+or not it was downloaded ([Microsoft](https://support.microsoft.com/en-us/topic/what-is-smart-app-control-285ea03d-fa88-4d56-882e-6698afdb7003)).
+Python and its packages carry no such signature. If Smart App Control is on, the installer warns you, and filing.io
+may not open. It is off on most computers. You can check in Windows Security → App & browser control.
 
 **Uninstall:** on macOS and Linux, run this line:
 
@@ -130,6 +147,8 @@ Two checks apply to what the AI writes:
   never receives them.
 - **SEC** asks programs that download its filings to say who uses them. You can give your email in Settings. Without
   one, filing.io sends only its own name.
+- **Updates:** at most twice a day, filing.io asks `github.com` for the latest release, and it sends nothing about
+  you. To turn updates off, set the environment variable `FILINGIO_NO_UPDATE=1`.
 
 ## Accuracy
 
@@ -178,6 +197,10 @@ The app is a small web server that only your computer can reach. These are its d
   - It checks uv's download against a pinned SHA-256.
   - It installs only into `~/.filing-io`.
   - It needs no administrator rights.
+- **Updates:**
+  - They come only from this repository's releases, over HTTPS.
+  - The version name is checked, and the archive is unpacked so that no file can land outside its folder.
+  - Nothing is replaced while the app runs.
 
 `tests/test_security.py` tests each of these points, and on every change, CI installs and starts the app on macOS,
 Windows and Linux. To report a vulnerability, see [SECURITY.md](SECURITY.md).
@@ -198,6 +221,7 @@ analyst/         the engine (sources, reading, checks, AI, exports): see below
 web/             the page: plain HTML, CSS and JavaScript, no build step
 packaging/       the app icon on macOS, Windows and Linux
 install.sh/.ps1  the one-line installers
+updater.py       automatic updates from GitHub releases
 bench/           accuracy benchmarks on real filings (need the network)
 ```
 
@@ -208,6 +232,13 @@ The `analyst/` engine covers these parts:
 - the AI you bring
 - PDF, PowerPoint and Excel exports
 - the nine languages
+
+### Publishing a version
+
+Every installed app updates itself to the latest release. To publish one, open **Actions → Publish a version → Run
+workflow**. Leave the version empty to get the next one (v0.1.0, then v0.1.1, and so on), or type one, such as
+v0.2.0. The workflow runs the tests first, and publishes only if they pass. Changes pushed to `main` reach users only
+when a version is published.
 
 ## Licence
 

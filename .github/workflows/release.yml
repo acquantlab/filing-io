@@ -1,0 +1,46 @@
+# Publishes a version of filing.io. Installed apps update to it by themselves (updater.py), and the install line
+# installs it. To publish: Actions → "Publish a version" → Run workflow. Leave the version empty for the next one
+# (v0.1.0, then v0.1.1, …), or type one such as v0.2.0. Pushing a tag "v…" publishes it too.
+name: Publish a version
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version, such as v0.2.0 (empty: the next one)"
+        required: false
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+concurrency: publish
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Tests
+        run: |
+          pip install -r requirements.txt pytest
+          python -m pytest -q
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WANTED: ${{ inputs.version }}
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then V="$GITHUB_REF_NAME"
+          elif [ -n "$WANTED" ]; then V="$WANTED"
+          else
+            last="$(git tag --list 'v*' --sort=-v:refname | head -n 1)"
+            if [ -z "$last" ]; then V=v0.1.0; else V="$(echo "${last#v}" | awk -F. '{printf "v%d.%d.%d", $1, $2, $3 + 1}')"; fi
+          fi
+          echo "$V" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' || { echo "not a version: $V (example: v0.2.0)"; exit 1; }
+          gh release create "$V" --target "$GITHUB_SHA" --title "filing.io $V" --generate-notes

@@ -47,17 +47,31 @@ jobs:
             Linux)   test -f ~/.local/share/applications/filing-io.desktop ;;
             Windows) powershell -NoProfile -c "if (-not (Test-Path (Join-Path ([Environment]::GetFolderPath('Programs')) 'filing.io.lnk'))) { exit 1 }" ;;
           esac
-      - name: Starts, answers, quits
+      - name: No installed file is marked as downloaded (what makes Gatekeeper and SmartScreen check a program)
+        if: runner.os == 'macOS'
+        run: |
+          ! xattr -r ~/Applications/filing.io.app ~/.filing-io/uv ~/.filing-io/venv ~/.filing-io/python ~/.filing-io/app 2>/dev/null | grep -q com.apple.quarantine
+      - name: No installed program is marked as downloaded (Windows)
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $marked = Get-ChildItem -Recurse -File -Include *.exe, *.dll, *.pyd "$HOME\.filing-io\uv", "$HOME\.filing-io\venv", "$HOME\.filing-io\python" |
+            Where-Object { Get-Item -LiteralPath $_.FullName -Stream Zone.Identifier -ErrorAction SilentlyContinue }
+          if ($marked) { $marked.FullName; exit 1 }
+      - name: Opens from its icon, answers, quits
         shell: bash
         run: |
-          if [ "$RUNNER_OS" = Windows ]; then PY=~/.filing-io/venv/Scripts/python.exe; else PY=~/.filing-io/venv/bin/python; fi
-          "$PY" ~/.filing-io/app/launch.py --no-browser &
-          for i in $(seq 1 90); do curl -sf http://127.0.0.1:8765/healthz && break; sleep 1; done
-          curl -sf http://127.0.0.1:8765/ | grep -q '<title>'
+          case "$RUNNER_OS" in
+            macOS)   open ~/Applications/filing.io.app ;;
+            Linux)   (eval "$(sed -n 's/^Exec=//p' ~/.local/share/applications/filing-io.desktop)" >/dev/null 2>&1 &) ;;
+            Windows) powershell -NoProfile -c "Start-Process (Join-Path ([Environment]::GetFolderPath('Programs')) 'filing.io.lnk')" ;;
+          esac
+          for i in $(seq 1 120); do curl -sf http://127.0.0.1:8765/healthz && break; sleep 1; done
+          grep -q '<title>' <<< "$(curl -sf http://127.0.0.1:8765/)"
           # without this start's token the API answers nobody; a page of another site is refused even with it
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8765/api/status)" = 401
           T="X-Filing-Token: $(cat ~/.filing-io/token)"
-          curl -sf -H "$T" http://127.0.0.1:8765/api/status
+          grep -q '"version":"dev"' <<< "$(curl -sf -H "$T" http://127.0.0.1:8765/api/status)"
           test "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H "$T" -H 'Content-Type: application/json' -H 'Origin: https://evil.example' --data '{}' http://127.0.0.1:8765/api/quit)" = 403
           curl -sf -X POST -H "$T" -H 'Content-Type: application/json' -H 'Origin: http://127.0.0.1:8765' --data '{}' http://127.0.0.1:8765/api/quit
           sleep 5

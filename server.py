@@ -184,7 +184,7 @@ def healthz(nonce: str = ""):
 
 @app.get("/api/status")
 def status():
-    return {"ai": ai.available(), "ai_name": ai.provider_name(), "ai_web": ai.can_search(),
+    return {"ai": ai.available(), "ai_name": ai.provider_name(), "ai_web": ai.can_search(), "version": config.VERSION,
             "langs": [{"code": c, "name": NATIVE[c]} for c in LANGS]}
 
 

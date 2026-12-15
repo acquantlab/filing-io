@@ -1,5 +1,6 @@
 #!/bin/sh
-# filing.io installer for macOS and Linux. Run it again to update: your analyses and settings stay.
+# filing.io installer for macOS and Linux. It installs the latest version published on GitHub (Releases); after that
+# the app updates itself (updater.py). Run it again to repair or update now: your analyses and settings stay.
 #
 #   curl -LsSf https://raw.githubusercontent.com/acquantlab/filing-io/main/install.sh | sh
 #
@@ -9,7 +10,7 @@
 set -eu
 
 REPO="acquantlab/filing-io"
-REF="${FILINGIO_REF:-main}"
+REF="${FILINGIO_REF:-}"
 DIR="${FILINGIO_HOME:-$HOME/.filing-io}"
 UV_VERSION="0.13.15"
 
@@ -25,6 +26,15 @@ download() {
 sha256() {
   if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | cut -d' ' -f1
   else shasum -a 256 "$1" | cut -d' ' -f1; fi
+}
+
+# the tag of the latest release, from where github.com/…/releases/latest redirects; main if there is none yet
+latest_release() {
+  command -v curl >/dev/null 2>&1 || { echo main; return 0; }
+  where="$(curl -sI -o /dev/null -m 15 -w '%{redirect_url}' "https://github.com/$REPO/releases/latest" || true)"
+  tag="${where##*/releases/tag/}"
+  case "$where" in */releases/tag/v[0-9]*) ;; *) tag="" ;; esac
+  case "$tag" in ''|*[!A-Za-z0-9._-]*) echo main ;; *) echo "$tag" ;; esac
 }
 
 # a running filing.io is asked to quit first (its files are about to be replaced)
@@ -79,6 +89,8 @@ if [ "$("$UV" --version 2>/dev/null | cut -d' ' -f2)" != "$UV_VERSION" ]; then
   chmod 755 "$UV"
 fi
 
+if [ -n "${FILINGIO_SOURCE:-}" ]; then REF=dev; elif [ -z "$REF" ]; then REF="$(latest_release)"; fi
+case "$REF" in ''|*[!A-Za-z0-9._-]*) die "not a version: $REF" ;; esac
 say "downloading filing.io ($REF)"
 mkdir "$TMP/app"
 if [ -n "${FILINGIO_SOURCE:-}" ]; then            # a local copy instead of GitHub (tests)
@@ -88,9 +100,10 @@ else
   tar -xzf "$TMP/app.tar.gz" -C "$TMP/app" --strip-components=1
 fi
 [ -f "$TMP/app/launch.py" ] || die "the download is not filing.io"
+printf '%s\n' "$REF" > "$TMP/app/VERSION"        # what the updater compares with the latest release
 
 stop_running
-rm -rf "$DIR/app"
+rm -rf "$DIR/app" "$DIR/update"
 mv "$TMP/app" "$DIR/app"
 
 say "installing Python 3.12 and the packages (a few minutes the first time)"

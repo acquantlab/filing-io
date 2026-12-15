@@ -150,6 +150,7 @@ function renderSettings() {
     s.ai.providers.map((p) => `<option value="${esc(p.id)}">${esc(tr("prov_" + p.id))}</option>`).join("");
   $("#set-provider").value = s.ai.chosen || "";
   $("#set-email").value = s.sec_email || "";
+  $("#set-version").textContent = state.status?.version ? `filing.io ${state.status.version}` : "";
   renderProvider();
 }
 

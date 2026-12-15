@@ -4,6 +4,9 @@ Opened again while it runs, it only opens the browser. It quits when the page as
 when no page has been open for a while and nothing is being read (config.IDLE_MINUTES). It writes its log to
 ~/.filing-io/filing-io.log: with no terminal (the icon, pythonw on Windows) there is nowhere else to write.
 
+It keeps itself up to date with the versions published on GitHub (updater.py): a new one is downloaded while the
+app runs and installed when it quits.
+
 Every start makes a new token (server.TOKEN), kept in ~/.filing-io/token, which only the user can read. The browser
 gets it through a small file in that folder that forwards to the app (as Jupyter does), so it never shows on a
 command line other users of the computer could list. Before reusing a running app, the launcher has it sign a
@@ -29,8 +32,10 @@ import urllib.request
 import webbrowser
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT))
 
+import updater  # noqa: E402
 from analyst import config  # noqa: E402
 
 PORT_FILE = config.HOME / "port"
@@ -121,6 +126,7 @@ def setup_log() -> None:
 def main() -> None:
     browser = "--no-browser" not in sys.argv
     setup_log()
+    updater.wait_while_updating(config.HOME)
     port = running_port()
     if port:
         log.info("already running on port %d", port)
@@ -146,6 +152,7 @@ def main() -> None:
         log.info("filing.io is running at http://127.0.0.1:%d/", port)
         if browser:
             open_browser(port, token)
+        threading.Thread(target=updater.check, args=(config.HOME, ROOT), daemon=True, name="update").start()
         while not srv.should_exit:
             time.sleep(2)
             if server.QUIT.is_set():
@@ -168,6 +175,10 @@ def main() -> None:
         if read_token() == token:                 # this start's token dies with it
             TOKEN_FILE.unlink(missing_ok=True)
             OPEN_FILE.unlink(missing_ok=True)
+    # a new version downloaded while it ran: installed now, by a process that outlives this one
+    if ROOT == (config.HOME / "app").resolve() and updater.ready(config.HOME):
+        log.info("installing the new version")
+        updater.spawn_apply(config.HOME)
     # a reading still running when the user quits is not waited for
     logging.shutdown()
     os._exit(0)

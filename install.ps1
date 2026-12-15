@@ -1,4 +1,5 @@
-# filing.io installer for Windows. Run it again to update: your analyses and settings stay.
+# filing.io installer for Windows. It installs the latest version published on GitHub (Releases); after that the app
+# updates itself (updater.py). Run it again to repair or update now: your analyses and settings stay.
 #
 #   powershell -ExecutionPolicy ByPass -c "irm https://raw.githubusercontent.com/acquantlab/filing-io/main/install.ps1 | iex"
 #
@@ -12,11 +13,25 @@ $ProgressPreference = 'SilentlyContinue'          # Invoke-WebRequest is far slo
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
 $Repo = 'acquantlab/filing-io'
-$Ref = if ($env:FILINGIO_REF) { $env:FILINGIO_REF } else { 'main' }
+$Ref = $env:FILINGIO_REF
 $Dir = if ($env:FILINGIO_HOME) { $env:FILINGIO_HOME } else { Join-Path $HOME '.filing-io' }
 $UvVersion = '0.13.15'
 
 function Say($m) { Write-Host "filing.io: $m" }
+
+function Latest-Release {
+    # the tag of the latest release, from where github.com/.../releases/latest redirects; main if there is none yet
+    try {
+        $req = [System.Net.WebRequest]::Create("https://github.com/$Repo/releases/latest")
+        $req.Method = 'HEAD'
+        $req.AllowAutoRedirect = $false
+        $req.Timeout = 15000
+        $resp = $req.GetResponse()
+        try { $where = [string]$resp.Headers['Location'] } finally { $resp.Close() }
+        if ($where -match '/releases/tag/(v\d+(\.\d+){1,3})$') { return $Matches[1] }
+    } catch { }
+    return 'main'
+}
 
 function Stop-Running {
     # a running filing.io is asked to quit first: Windows keeps the files of a running program locked
@@ -50,6 +65,14 @@ if ($env:FILINGIO_UNINSTALL) {
     return
 }
 
+# Smart App Control (Windows 11) blocks programs that carry no publisher's signature, and the Python filing.io runs on
+# carries none; it cannot let one program through (https://support.microsoft.com/en-us/topic/what-is-smart-app-control-285ea03d-fa88-4d56-882e-6698afdb7003)
+$sac = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\CI\Policy' -ErrorAction SilentlyContinue).VerifiedAndReputablePolicyState
+if ($sac -eq 1) {
+    Say 'note: Smart App Control is on. It may block the Python that filing.io runs on, which has no publisher signature.'
+    Say 'If filing.io does not open, that is the reason (Windows Security > App & browser control > Smart App Control).'
+}
+
 # uv (https://github.com/astral-sh/uv) brings Python and the packages; the download is checked against its SHA-256
 $arch = if ($env:PROCESSOR_ARCHITEW6432) { $env:PROCESSOR_ARCHITEW6432 } else { $env:PROCESSOR_ARCHITECTURE }
 switch ($arch) {
@@ -75,6 +98,8 @@ try {
         Copy-Item (Join-Path $Tmp 'uv\uv.exe') $Uv -Force
     }
 
+    if ($env:FILINGIO_SOURCE) { $Ref = 'dev' } elseif (-not $Ref) { $Ref = Latest-Release }
+    if ($Ref -notmatch '^[A-Za-z0-9._-]+$') { throw "not a version: $Ref" }
     Say "downloading filing.io ($Ref)"
     $New = Join-Path $Tmp 'app'
     if ($env:FILINGIO_SOURCE) {                   # a local copy instead of GitHub (tests)
@@ -89,9 +114,11 @@ try {
         Move-Item $top.FullName $New
     }
     if (-not (Test-Path (Join-Path $New 'launch.py'))) { throw 'the download is not filing.io' }
+    Set-Content -LiteralPath (Join-Path $New 'VERSION') -Value $Ref -Encoding Ascii    # what the updater compares with the latest release
 
     Stop-Running
     if (Test-Path $App) { Remove-Item -LiteralPath $App -Recurse -Force }
+    Remove-Item -LiteralPath (Join-Path $Dir 'update') -Recurse -Force -ErrorAction SilentlyContinue
     Move-Item $New $App
 
     Say 'installing Python 3.12 and the packages (a few minutes the first time)'

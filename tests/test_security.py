@@ -186,7 +186,7 @@ def test_no_ai_no_context(doc, jobs):
 
 def test_status_says_nothing_private():
     st = page().get("/api/status").json()
-    assert set(st) == {"ai", "ai_name", "ai_web", "langs"}
+    assert set(st) == {"ai", "ai_name", "ai_web", "version", "langs"}
 
 
 # ---------------------------------------------------------------- private documents

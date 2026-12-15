@@ -14,6 +14,10 @@ def _env(name: str, default: str = "") -> str:
 
 
 ROOT = Path(__file__).resolve().parent.parent
+try:                                         # written by the installer and the updater: a release tag, main or dev
+    VERSION = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
+except OSError:
+    VERSION = "dev"
 HOME = Path(_env("FILINGIO_HOME") or Path.home() / ".filing-io")
 DATA_DIR = Path(_env("FILINGIO_DATA_DIR") or HOME / "data")
 SETTINGS_FILE = HOME / "settings.json"

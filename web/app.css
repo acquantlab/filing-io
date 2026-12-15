@@ -249,6 +249,7 @@ dialog .note { margin: -6px 0 12px; }
 #set-msg:empty { display: none; }
 .closed { max-width: 520px; margin: 30vh auto 0; padding: 0 24px; text-align: center; font-size: var(--t-l); }
 .row.end { display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-top: 18px; }
+#set-version { margin: 0 auto 0 0; }
 
 #toast { position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%); z-index: 70; max-width: min(720px, 92vw); border-radius: 10px;
   background: var(--ink); color: var(--ground); padding: 8px 14px; font-size: var(--t-s); overflow-wrap: anywhere; }
