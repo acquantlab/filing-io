@@ -8,7 +8,7 @@ computer, needs no account, and is open source.
 
 <p align="center"><img src="docs/screenshots/reading.gif" width="820" alt="The lens reading Costco's 2026 balance sheet, figure by figure"></p>
 
-[![tests](https://github.com/acquantlab/filing-io-app/actions/workflows/test.yml/badge.svg)](https://github.com/acquantlab/filing-io-app/actions/workflows/test.yml)
+[![tests](https://github.com/acquantlab/filing-io/actions/workflows/test.yml/badge.svg)](https://github.com/acquantlab/filing-io/actions/workflows/test.yml)
 [![licence: AGPL-3.0](https://img.shields.io/badge/licence-AGPL--3.0-blue)](LICENSE)
 ![macOS · Windows · Linux](https://img.shields.io/badge/runs%20on-macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-lightgrey)
 
@@ -20,13 +20,13 @@ terminal again.
 **macOS and Linux** (Terminal):
 
 ```bash
-curl -LsSf https://raw.githubusercontent.com/acquantlab/filing-io-app/main/install.sh | sh
+curl -LsSf https://raw.githubusercontent.com/acquantlab/filing-io/main/install.sh | sh
 ```
 
 **Windows** (PowerShell):
 
 ```powershell
-powershell -ExecutionPolicy ByPass -c "irm https://raw.githubusercontent.com/acquantlab/filing-io-app/main/install.ps1 | iex"
+powershell -ExecutionPolicy ByPass -c "irm https://raw.githubusercontent.com/acquantlab/filing-io/main/install.ps1 | iex"
 ```
 
 The installer opens filing.io when it finishes. After that, open it like any other app:
@@ -51,7 +51,7 @@ about 700 MB.
 **Uninstall:** on macOS and Linux, run this line:
 
 ```bash
-curl -LsSf https://raw.githubusercontent.com/acquantlab/filing-io-app/main/install.sh | sh -s -- --uninstall
+curl -LsSf https://raw.githubusercontent.com/acquantlab/filing-io/main/install.sh | sh -s -- --uninstall
 ```
 
 On Windows, run `$env:FILINGIO_UNINSTALL = 1` first, then the install line, in the same window.
@@ -185,7 +185,7 @@ Windows and Linux. To report a vulnerability, see [SECURITY.md](SECURITY.md).
 ## For developers
 
 ```bash
-git clone https://github.com/acquantlab/filing-io-app && cd filing-io-app
+git clone https://github.com/acquantlab/filing-io && cd filing-io
 python3.12 -m venv .venv && .venv/bin/pip install -r requirements.txt pytest
 .venv/bin/python -m pytest -q          # offline tests, on synthetic documents
 .venv/bin/python launch.py             # the app, as its icon starts it

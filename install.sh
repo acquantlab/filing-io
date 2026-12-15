@@ -1,14 +1,14 @@
 #!/bin/sh
 # filing.io installer for macOS and Linux. Run it again to update: your analyses and settings stay.
 #
-#   curl -LsSf https://raw.githubusercontent.com/acquantlab/filing-io-app/main/install.sh | sh
+#   curl -LsSf https://raw.githubusercontent.com/acquantlab/filing-io/main/install.sh | sh
 #
 # Everything goes in ~/.filing-io: uv, Python 3.12, the app and its packages, your settings and analyses. Nothing is
 # installed system-wide and no administrator password is asked. Then filing.io gets an icon and opens in the browser.
-# To remove it:  curl -LsSf https://raw.githubusercontent.com/acquantlab/filing-io-app/main/install.sh | sh -s -- --uninstall
+# To remove it:  curl -LsSf https://raw.githubusercontent.com/acquantlab/filing-io/main/install.sh | sh -s -- --uninstall
 set -eu
 
-REPO="acquantlab/filing-io-app"
+REPO="acquantlab/filing-io"
 REF="${FILINGIO_REF:-main}"
 DIR="${FILINGIO_HOME:-$HOME/.filing-io}"
 UV_VERSION="0.13.15"

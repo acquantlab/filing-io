@@ -37,7 +37,7 @@ MAX_URL_DOC = 60_000_000
 SEC_TIME = 180                 # seconds for one download, however slowly the bytes arrive
 URL_TIME = 60
 MAX_REDIRECTS = 3
-BROWSER_UA = "Mozilla/5.0 (compatible; filing.io; +https://github.com/acquantlab/filing-io-app)"
+BROWSER_UA = "Mozilla/5.0 (compatible; filing.io; +https://github.com/acquantlab/filing-io)"
 
 
 class SourceError(Exception):

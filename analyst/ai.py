@@ -292,7 +292,7 @@ def _call_openrouter(key: str, model: str, system: str, prompt: str, schema: dic
             "provider": {"data_collection": "deny"}}           # only providers that do not train on the documents
     if web:
         body["tools"] = [{"type": "openrouter:web_search", "parameters": {"max_results": MAX_NEWS_RESULTS}}]
-    headers = {"Authorization": f"Bearer {key}", "X-Title": "filing.io", "HTTP-Referer": "https://github.com/acquantlab/filing-io-app"}
+    headers = {"Authorization": f"Bearer {key}", "X-Title": "filing.io", "HTTP-Referer": "https://github.com/acquantlab/filing-io"}
     try:
         r = httpx.post(OPENROUTER_URL, headers=headers, json=body, timeout=300)
         if r.status_code == 400 and "response_format" in r.text:

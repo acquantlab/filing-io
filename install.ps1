@@ -1,6 +1,6 @@
 # filing.io installer for Windows. Run it again to update: your analyses and settings stay.
 #
-#   powershell -ExecutionPolicy ByPass -c "irm https://raw.githubusercontent.com/acquantlab/filing-io-app/main/install.ps1 | iex"
+#   powershell -ExecutionPolicy ByPass -c "irm https://raw.githubusercontent.com/acquantlab/filing-io/main/install.ps1 | iex"
 #
 # Everything goes in %USERPROFILE%\.filing-io: uv, Python 3.12, the app and its packages, your settings and analyses.
 # Nothing is installed system-wide and no administrator rights are asked. Then filing.io gets an icon in the Start menu
@@ -11,7 +11,7 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'          # Invoke-WebRequest is far slower with its progress bar
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
-$Repo = 'acquantlab/filing-io-app'
+$Repo = 'acquantlab/filing-io'
 $Ref = if ($env:FILINGIO_REF) { $env:FILINGIO_REF } else { 'main' }
 $Dir = if ($env:FILINGIO_HOME) { $env:FILINGIO_HOME } else { Join-Path $HOME '.filing-io' }
 $UvVersion = '0.13.15'
