@@ -4,14 +4,23 @@ Opened again while it runs, it only opens the browser. It quits when the page as
 when no page has been open for a while and nothing is being read (config.IDLE_MINUTES). It writes its log to
 ~/.filing-io/filing-io.log: with no terminal (the icon, pythonw on Windows) there is nowhere else to write.
 
+Every start makes a new token (server.TOKEN), kept in ~/.filing-io/token, which only the user can read. The browser
+gets it through a small file in that folder that forwards to the app (as Jupyter does), so it never shows on a
+command line other users of the computer could list. Before reusing a running app, the launcher has it sign a
+nonce with the token: a program of another user that took the port cannot.
+
     python launch.py [--no-browser]
 """
 from __future__ import annotations
 
+import hashlib
+import hmac
+import html
 import json
 import logging
 import logging.handlers
 import os
+import secrets
 import socket
 import sys
 import threading
@@ -25,15 +34,39 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from analyst import config  # noqa: E402
 
 PORT_FILE = config.HOME / "port"
+TOKEN_FILE = config.HOME / "token"
+OPEN_FILE = config.HOME / "open.html"
 log = logging.getLogger("filingio")
 
 
-def is_filing_io(port: int) -> bool:
+def write_private(path: Path, text: str) -> None:
+    """Written whole, readable by the user only."""
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.write(text)
+    os.replace(tmp, path)
+
+
+def read_token() -> str:
     try:
-        with urllib.request.urlopen(f"http://127.0.0.1:{port}/healthz", timeout=1.5) as r:
-            return json.loads(r.read(200)).get("app") == "filing.io"
-    except (OSError, ValueError):
+        return TOKEN_FILE.read_text(encoding="utf-8").strip()
+    except OSError:
+        return ""
+
+
+def is_filing_io(port: int, token: str) -> bool:
+    """True only for the filing.io that holds this token (it signs a fresh nonce with it)."""
+    if not token:
         return False
+    nonce = secrets.token_hex(16)
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/healthz?nonce={nonce}", timeout=1.5) as r:
+            proof = json.loads(r.read(500)).get("proof")
+    except (OSError, ValueError, AttributeError):
+        return False
+    good = hmac.new(token.encode(), nonce.encode(), hashlib.sha256).hexdigest()
+    return isinstance(proof, str) and hmac.compare_digest(proof, good)
 
 
 def is_free(port: int) -> bool:
@@ -46,13 +79,22 @@ def is_free(port: int) -> bool:
 
 
 def running_port() -> int | None:
-    """The port of a filing.io already running here, if any."""
+    """The port of the filing.io this user already runs here, if any."""
+    token = read_token()
     ports = [config.PORT]
     try:
         ports.insert(0, int(PORT_FILE.read_text().strip()))
     except (OSError, ValueError):
         pass
-    return next((p for p in ports if is_filing_io(p)), None)
+    return next((p for p in ports if is_filing_io(p, token)), None)
+
+
+def open_browser(port: int, token: str) -> None:
+    """Through a file only the user can read: the token is not put on a command line (xdg-open, open, start)."""
+    url = f"http://127.0.0.1:{port}/?t={token}"
+    write_private(OPEN_FILE, f'<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url={html.escape(url)}">'
+                             f'<title>filing.io</title><a href="{html.escape(url)}">filing.io</a>')
+    webbrowser.open(OPEN_FILE.as_uri())
 
 
 def free_port() -> int:
@@ -83,12 +125,14 @@ def main() -> None:
     if port:
         log.info("already running on port %d", port)
         if browser:
-            webbrowser.open(f"http://127.0.0.1:{port}/")
+            open_browser(port, read_token())
         return
 
     import uvicorn
     import server
 
+    token = server.TOKEN = secrets.token_urlsafe(32)
+    write_private(TOKEN_FILE, token)
     port = free_port()
     srv = uvicorn.Server(uvicorn.Config(server.app, host="127.0.0.1", port=port, log_config=None, log_level="warning",
                                         access_log=False))
@@ -99,10 +143,9 @@ def main() -> None:
                 return
             time.sleep(0.1)
         PORT_FILE.write_text(str(port))
-        url = f"http://127.0.0.1:{port}/"
-        log.info("filing.io is running at %s", url)
+        log.info("filing.io is running at http://127.0.0.1:%d/", port)
         if browser:
-            webbrowser.open(url)
+            open_browser(port, token)
         while not srv.should_exit:
             time.sleep(2)
             if server.QUIT.is_set():
@@ -122,6 +165,9 @@ def main() -> None:
                 PORT_FILE.unlink()
         except OSError:
             pass
+        if read_token() == token:                 # this start's token dies with it
+            TOKEN_FILE.unlink(missing_ok=True)
+            OPEN_FILE.unlink(missing_ok=True)
     # a reading still running when the user quits is not waited for
     logging.shutdown()
     os._exit(0)

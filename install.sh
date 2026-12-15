@@ -30,10 +30,13 @@ sha256() {
 # a running filing.io is asked to quit first (its files are about to be replaced)
 stop_running() {
   port="$(cat "$DIR/port" 2>/dev/null || true)"
+  token="$(cat "$DIR/token" 2>/dev/null || true)"
   case "$port" in ''|*[!0-9]*) return 0 ;; esac
+  case "$token" in ''|*[!A-Za-z0-9_-]*) return 0 ;; esac
   if command -v curl >/dev/null 2>&1; then
-    curl -fsS -m 3 -X POST -H "Content-Type: application/json" -H "Origin: http://127.0.0.1:$port" --data '{}' \
-      "http://127.0.0.1:$port/api/quit" >/dev/null 2>&1 && sleep 3 || true
+    # the token goes in through stdin, not on the command line, which other users of the computer can list
+    printf 'X-Filing-Token: %s\n' "$token" | curl -fsS -m 3 -X POST -H @- -H "Content-Type: application/json" \
+      -H "Origin: http://127.0.0.1:$port" --data '{}' "http://127.0.0.1:$port/api/quit" >/dev/null 2>&1 && sleep 3 || true
   fi
 }
 

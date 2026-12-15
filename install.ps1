@@ -24,9 +24,12 @@ function Stop-Running {
     if (-not (Test-Path $portFile)) { return }
     $port = (Get-Content $portFile -Raw).Trim()
     if ($port -notmatch '^\d+$') { return }
+    $tokenFile = Join-Path $Dir 'token'
+    if (-not (Test-Path $tokenFile)) { return }
+    $token = (Get-Content $tokenFile -Raw).Trim()
     try {
         Invoke-WebRequest "http://127.0.0.1:$port/api/quit" -Method Post -ContentType 'application/json' -Body '{}' `
-            -Headers @{ Origin = "http://127.0.0.1:$port" } -UseBasicParsing -TimeoutSec 3 | Out-Null
+            -Headers @{ Origin = "http://127.0.0.1:$port"; 'X-Filing-Token' = $token } -UseBasicParsing -TimeoutSec 3 | Out-Null
         Start-Sleep -Seconds 3
     } catch { }
 }

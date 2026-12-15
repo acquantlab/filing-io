@@ -72,6 +72,10 @@ class HttpError extends Error {
 async function failure(r) {
   let msg = r.statusText || `HTTP ${r.status}`;
   try { msg = (await r.json()).detail || msg; } catch {}
+  if (r.status === 401 && !state.locked) {       // no token: the page was not opened from the app's icon
+    state.locked = true;
+    document.body.innerHTML = `<p class="closed">${esc(msg)}</p>`;
+  }
   return new HttpError(msg, r.status);
 }
 
@@ -103,7 +107,7 @@ function renderStatus() {
 
 async function refreshStatus() {
   try { state.status = await api("/api/status"); } catch { state.status = null; }
-  renderStatus();
+  if (!state.locked) renderStatus();
 }
 
 // the open page tells the app it is there: the app closes itself a while after the last page is closed
@@ -1085,6 +1089,7 @@ function downloadReport(a, fmt = "report.pdf") {
 
 (async () => {
   await refreshStatus();
+  if (state.locked) return;
   renderRecent();
   await route();
 })();

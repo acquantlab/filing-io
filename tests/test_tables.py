@@ -4,7 +4,7 @@ import sys
 from pathlib import Path
 
 import pytest
-from fastapi.testclient import TestClient
+import app_client
 
 HERE = Path(__file__).parent
 sys.path.insert(0, str(HERE))
@@ -75,9 +75,8 @@ def test_report_has_no_lists_of_raw_figures(no_ai):
 
 
 def test_report_theme_is_applied(no_ai, monkeypatch):
-    import server
     a = pipeline.run({"kind": "upload", "data": S1, "name": "s1.htm", "lang": "en"}, "tester", lambda *_: None)
-    client = TestClient(server.app)
+    client = app_client.client()
     r = client.get(f"/api/doc/{a['id']}/report.pdf", params={"theme": "light"})
     assert r.status_code == 200 and r.content[:5] == b"%PDF-"
     assert client.get(f"/api/doc/{a['id']}/report.pdf", params={"theme": "nope"}).status_code == 200

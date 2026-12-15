@@ -2,8 +2,10 @@
 
 Documents are read by rules; the AI the user brings (ai.py) only adds context on request. The server answers only
 the names of this computer (127.0.0.1, localhost), so another site cannot reach it through its own name (DNS
-rebinding), and the API refuses requests sent by a page of another site (cross-site request forgery). The settings
-can be changed from the page, but no key is ever sent back to it.
+rebinding), and the API refuses requests sent by a page of another site (cross-site request forgery). The API also
+asks for a token made at every start (TOKEN): the browser gets it from the launcher, so another user of the same
+computer, who can reach 127.0.0.1 too, cannot use the app or the user's AI. The settings can be changed from the
+page, but no key is ever sent back to it.
 
 Start it with launch.py (or the app icon the installer makes). For development: python server.py
 """
@@ -11,10 +13,12 @@ from __future__ import annotations
 
 import contextvars
 import hashlib
+import hmac
 import html
 import json
 import logging
 import re
+import secrets
 import threading
 import time
 import unicodedata
@@ -36,7 +40,8 @@ log = logging.getLogger("filingio")
 ROOT = Path(__file__).resolve().parent
 WEB = ROOT / "web"
 UI_COOKIE = "ui_lang"
-LOCAL_HOSTS = (*config.HOSTS, "testserver")
+TOKEN_COOKIE = "filingio"
+TOKEN = secrets.token_urlsafe(32)  # launch.py puts its own here, and in ~/.filing-io/token for the installer
 MAX_JSON = 64_000
 USER = "local"                     # one user: the owner of the computer
 QUIT = threading.Event()           # set by the page's Quit; launch.py then stops the server
@@ -78,16 +83,26 @@ def _from_this_page(request: Request) -> bool:
     return True
 
 
+def _has_token(request: Request) -> bool:
+    """The page carries the token in a cookie the launcher's link set; a program on this computer (the installer)
+    reads it from ~/.filing-io/token, which only the user can read, and sends it in a header."""
+    given = request.cookies.get(TOKEN_COOKIE) or request.headers.get("x-filing-token") or ""
+    return hmac.compare_digest(given.encode(), TOKEN.encode())
+
+
 @app.middleware("http")
 async def guard(request: Request, call_next):
     global last_seen
     # only this computer's own names (a DNS name pointed at 127.0.0.1 by another site is refused)
     host = (request.headers.get("host") or "").rsplit(":", 1)[0].lower()
-    if host not in LOCAL_HOSTS:
+    if host not in config.HOSTS:
         return Response("unknown host", status_code=421)
     path = request.url.path
     if path.startswith("/api/") and not _from_this_page(request):
         return JSONResponse({"detail": "cross-site request refused"}, status_code=403)
+    if path.startswith("/api/") and not _has_token(request):
+        return JSONResponse({"detail": ui("Riapri filing.io dalla sua icona.", "Open filing.io again from its icon.")},
+                            status_code=401)
     # bodies are small JSON, or one upload: the size is checked before anything reads them
     if request.method not in ("GET", "HEAD", "OPTIONS"):
         limit = config.MAX_UPLOAD + 100_000 if path == "/api/upload" else MAX_JSON
@@ -142,19 +157,29 @@ def _page(title: str = "") -> HTMLResponse:
 
 
 @app.get("/", response_class=HTMLResponse)
-def index():
+def index(request: Request, t: str = ""):
+    if t and hmac.compare_digest(t.encode(), TOKEN.encode()):
+        # the launcher's link: the token goes into a cookie only this page sends, and out of the address bar
+        resp = Response(status_code=303, headers={"Location": "/", "Cache-Control": "no-store"})
+        resp.set_cookie(TOKEN_COOKIE, TOKEN, httponly=True, samesite="strict", path="/")
+        return resp
     return _page()
 
 
 @app.get("/a/{aid}", response_class=HTMLResponse)
-def analysis_page(aid: str):
-    a = pipeline.load(aid)
+def analysis_page(request: Request, aid: str):
+    a = pipeline.load(aid) if _has_token(request) else None
     return _page(f"{a.get('title', '')} — filing.io" if a else "")
 
 
 @app.get("/healthz")
-def healthz():
-    return {"ok": True, "app": "filing.io"}
+def healthz(nonce: str = ""):
+    """The launcher checks it is talking to the filing.io it started, not to a program that took the port: only that
+    one knows the token, so only it can sign the launcher's nonce."""
+    out = {"ok": True, "app": "filing.io"}
+    if 0 < len(nonce) <= 64:
+        out["proof"] = hmac.new(TOKEN.encode(), nonce.encode(), "sha256").hexdigest()
+    return out
 
 
 @app.get("/api/status")
@@ -523,4 +548,5 @@ def idle_minutes() -> float:
 
 if __name__ == "__main__":          # development: python server.py (launch.py is the app)
     import uvicorn
+    print(f"open http://127.0.0.1:{config.PORT}/?t={TOKEN}")
     uvicorn.run(app, host="127.0.0.1", port=config.PORT)

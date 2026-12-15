@@ -8,7 +8,7 @@ from urllib.parse import quote
 from pathlib import Path
 
 import pytest
-from fastapi.testclient import TestClient
+import app_client
 from pptx import Presentation
 
 HERE = Path(__file__).parent
@@ -102,9 +102,8 @@ def test_workbook_for_tagged_filing(no_ai, tmp_path):
 
 
 def test_export_routes(no_ai):
-    import server
     a = s1()
-    client = TestClient(server.app)
+    client = app_client.client()
     r = client.get(f"/api/doc/{a['id']}/report.pptx", params={"theme": "dark"})
     assert r.status_code == 200 and r.headers["content-type"].startswith("application/vnd.openxmlformats-officedocument.presentationml")
     assert 'filename="example-ai-pbc-slides-en.pptx"' in r.headers["content-disposition"] and r.content[:2] == b"PK"
@@ -144,7 +143,7 @@ def test_downloads_named_in_any_script(no_ai):
     a = s1()
     a["title"] = "日本電産株式会社"
     (pipeline.DOCS / a["id"] / "analysis.json").write_text(json.dumps(a, ensure_ascii=False), encoding="utf-8")
-    client = TestClient(server.app)
+    client = app_client.client()
     for what in ("report.pdf", "report.pptx", "data.xlsx"):
         r = client.get(f"/api/doc/{a['id']}/{what}")
         assert r.status_code == 200, what

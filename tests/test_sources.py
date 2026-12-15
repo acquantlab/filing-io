@@ -125,9 +125,8 @@ def test_document_picker_sec(tmp_path, monkeypatch):
     assert card["revenue"]["display"] == "$98.0B" and card["revenue"]["yoy_display"] == "+4.2%"
     assert card["revenue"]["vs"] == "3M to Jun 2025"            # Apple's third fiscal quarter: not called "Q2"
 
-    import server
-    from fastapi.testclient import TestClient
-    client = TestClient(server.app)
+    import app_client
+    client = app_client.client()
     r = client.get("/api/documents", params={"query": "AAPL"})
     assert r.status_code == 200 and len(r.json()["documents"]) == 3
     # a chosen document must come from the archive it was listed from

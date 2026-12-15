@@ -1,6 +1,7 @@
 """Security of the local app: only this computer, only its own page, the user's AI keys, private documents, addresses
 users paste, the document view, sizes and limits. No network: the outside world is simulated."""
 import hashlib
+import hmac
 import json
 import os
 import socket
@@ -8,11 +9,11 @@ import stat
 
 import httpx
 import pytest
-from fastapi.testclient import TestClient
 
 import make_s1
 import server
 from analyst import ai, config, ixbrl, pipeline, settings, sources, xlsx_export
+from app_client import client, stranger
 from test_exports import sheets
 
 AID = "0123456789abcdef"
@@ -36,18 +37,54 @@ def doc(monkeypatch, tmp_path):
 
 def page(**headers):
     """The app as its own page in a browser reaches it: same origin."""
-    return TestClient(server.app, base_url="http://127.0.0.1:8765",
-                      headers={"Origin": "http://127.0.0.1:8765", "Sec-Fetch-Site": "same-origin", **headers})
+    return client(headers={"Origin": "http://127.0.0.1:8765", "Sec-Fetch-Site": "same-origin", **headers})
 
 
 # ---------------------------------------------------------------- only this computer, only its own page
 
 def test_only_this_computers_names_are_answered():
-    for host in ("rebind.attacker.example", "rebind.attacker.example:8765", "192.168.1.20:8765", "127.0.0.1.nip.io:8765"):
+    # "testserver" too: a one-word name the local network can point anywhere, so not a name of this computer
+    for host in ("rebind.attacker.example", "rebind.attacker.example:8765", "192.168.1.20:8765", "127.0.0.1.nip.io:8765",
+                 "testserver", "testserver:8765"):
         for path in ("/", "/api/status", "/api/settings", "/healthz"):
-            assert TestClient(server.app).get(path, headers={"Host": host}).status_code == 421, (host, path)
+            assert client().get(path, headers={"Host": host}).status_code == 421, (host, path)
     for host in ("127.0.0.1:8765", "localhost:8765", "LOCALHOST:9000"):
-        assert TestClient(server.app).get("/api/status", headers={"Host": host}).status_code == 200, host
+        assert client().get("/api/status", headers={"Host": host}).status_code == 200, host
+
+
+def test_the_api_answers_only_with_this_starts_token(jobs, doc):
+    """Another user of this computer reaches 127.0.0.1 too: without the token they get nothing, change nothing."""
+    server.QUIT.clear()
+    for c in (stranger(), stranger(cookies={server.TOKEN_COOKIE: "a-guess"}), stranger(headers={"X-Filing-Token": ""})):
+        for method, path, body in (("get", "/api/status", None), ("get", "/api/settings", None),
+                                   ("post", "/api/settings", {"provider": "openrouter", "key": "sk-or-v1-attacker-key"}),
+                                   ("post", "/api/settings/test", {}), ("post", "/api/quit", {}),
+                                   ("post", "/api/context", {"id": doc["id"]}), ("get", f"/api/doc/{doc['id']}", None),
+                                   ("get", f"/api/doc/{doc['id']}/context", None), ("get", f"/api/doc/{doc['id']}/view", None),
+                                   ("get", f"/api/doc/{doc['id']}/pdf", None), ("post", "/api/analyze", {"kind": "sec", "query": "MSFT"})):
+            r = getattr(c, method)(path, **({"json": body} if body is not None else {}))
+            assert r.status_code == 401, (path, r.status_code)
+        assert doc["title"] not in c.get(f"/a/{doc['id']}").text          # the page's title does not name a private document
+    assert settings.load()["keys"] == {} and not server.QUIT.is_set() and not jobs
+    # a program of this user (the installer) reads the token from ~/.filing-io/token and sends it in a header
+    assert stranger(headers={"X-Filing-Token": server.TOKEN}).get("/api/status").status_code == 200
+    assert doc["title"] in client().get(f"/a/{doc['id']}").text
+
+
+def test_the_launchers_link_leaves_the_token_in_a_cookie_only_this_page_sends():
+    r = stranger().get("/", params={"t": server.TOKEN}, follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/"                # out of the address bar
+    cookie = r.headers["set-cookie"].lower()
+    assert f"{server.TOKEN_COOKIE}={server.TOKEN}".lower() in cookie and "httponly" in cookie and "samesite=strict" in cookie
+    r = stranger().get("/", params={"t": "a-guess"}, follow_redirects=False)
+    assert r.status_code == 200 and "set-cookie" not in r.headers
+
+
+def test_the_health_check_proves_the_token_without_giving_it():
+    assert "proof" not in stranger().get("/healthz").json()
+    r = stranger().get("/healthz", params={"nonce": "n0nce"}).json()
+    assert r["app"] == "filing.io" and server.TOKEN not in json.dumps(r)
+    assert r["proof"] == hmac.new(server.TOKEN.encode(), b"n0nce", "sha256").hexdigest()
 
 
 @pytest.mark.parametrize("headers", [
@@ -58,7 +95,7 @@ def test_only_this_computers_names_are_answered():
     {"Sec-Fetch-Site": "cross-site"},
 ])
 def test_other_sites_cannot_use_the_api(headers, jobs):
-    c = TestClient(server.app, base_url="http://127.0.0.1:8765")
+    c = client()                    # even with the token: a page of another site is refused by where it comes from
     server.QUIT.clear()
     for method, path, body in (("post", "/api/settings", {"provider": "openrouter", "key": "sk-or-v1-attacker-key"}),
                                ("post", "/api/quit", {}), ("post", "/api/settings/test", {}),
@@ -72,13 +109,13 @@ def test_other_sites_cannot_use_the_api(headers, jobs):
 def test_the_own_page_and_programs_on_this_computer_can(jobs):
     assert page().post("/api/analyze", json={"kind": "sec", "query": "MSFT"}).status_code == 200
     assert page(**{"Sec-Fetch-Site": "none"}).get("/api/settings").status_code == 200       # typed in the address bar
-    assert TestClient(server.app).get("/api/status").status_code == 200                     # curl: no Origin, no Sec-Fetch
+    assert client().get("/api/status").status_code == 200                               # a program: no Origin, no Sec-Fetch
     assert len(jobs) == 1
 
 
 def test_a_cross_site_form_cannot_post():
     # a form of another site can send text/plain without CORS; the API takes JSON only, and its Origin gives it away
-    c = TestClient(server.app, base_url="http://127.0.0.1:8765")
+    c = client()
     r = c.post("/api/quit", content=b"x=1", headers={"Content-Type": "text/plain", "Origin": "https://evil.example"})
     assert r.status_code == 403 and not server.QUIT.is_set()
 
@@ -136,7 +173,7 @@ def test_the_sec_contact_is_optional_and_checked(monkeypatch):
 
 def test_quit_only_from_the_page():
     server.QUIT.clear()
-    assert TestClient(server.app).get("/api/quit").status_code == 405
+    assert client().get("/api/quit").status_code == 405
     assert page().post("/api/quit", json={}).status_code == 200 and server.QUIT.is_set()
     server.QUIT.clear()
 
@@ -240,14 +277,14 @@ def test_document_view_runs_nothing_and_links_nowhere(doc):
     page = "".join(d.pages)
     for bad in ("<script", "onclick", "<iframe", "javascript:", "evil.example", "<form", "<input"):
         assert bad not in page, bad
-    r = TestClient(server.app).get(f"/api/doc/{doc['id']}/view")
+    r = client().get(f"/api/doc/{doc['id']}/view")
     csp = r.headers["content-security-policy"]
     assert "sandbox allow-same-origin" in csp and "default-src 'none'" in csp and "allow-scripts" not in csp
     assert "frame-ancestors 'self'" in csp and "form-action 'none'" in csp
     v = pipeline.DOCS / doc["id"] / "view.html"                  # the page gone (swept): not found, not a server error
     v.rename(v.with_suffix(".bak"))
     try:
-        assert TestClient(server.app).get(f"/api/doc/{doc['id']}/view").status_code == 404
+        assert client().get(f"/api/doc/{doc['id']}/view").status_code == 404
     finally:
         v.with_suffix(".bak").rename(v)
 

@@ -53,11 +53,13 @@ jobs:
           if [ "$RUNNER_OS" = Windows ]; then PY=~/.filing-io/venv/Scripts/python.exe; else PY=~/.filing-io/venv/bin/python; fi
           "$PY" ~/.filing-io/app/launch.py --no-browser &
           for i in $(seq 1 90); do curl -sf http://127.0.0.1:8765/healthz && break; sleep 1; done
-          curl -sf http://127.0.0.1:8765/api/status
           curl -sf http://127.0.0.1:8765/ | grep -q '<title>'
-          # a page of another site is refused; the app's own page is not
-          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -H 'Origin: https://evil.example' --data '{}' http://127.0.0.1:8765/api/quit)" = 403
-          curl -sf -X POST -H 'Content-Type: application/json' -H 'Origin: http://127.0.0.1:8765' --data '{}' http://127.0.0.1:8765/api/quit
+          # without this start's token the API answers nobody; a page of another site is refused even with it
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8765/api/status)" = 401
+          T="X-Filing-Token: $(cat ~/.filing-io/token)"
+          curl -sf -H "$T" http://127.0.0.1:8765/api/status
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H "$T" -H 'Content-Type: application/json' -H 'Origin: https://evil.example' --data '{}' http://127.0.0.1:8765/api/quit)" = 403
+          curl -sf -X POST -H "$T" -H 'Content-Type: application/json' -H 'Origin: http://127.0.0.1:8765' --data '{}' http://127.0.0.1:8765/api/quit
           sleep 5
           ! curl -sf -m 2 http://127.0.0.1:8765/healthz
       - name: Uninstall (macOS, Linux)
