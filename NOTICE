@@ -1,17 +1,26 @@
 filing.io
-Copyright 2026 AC Quant Lab. All rights reserved (see LICENSE).
+Copyright (C) 2026 AC Quant Lab
+
+This program is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General
+Public License as published by the Free Software Foundation, version 3 (see LICENSE). It is distributed WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. It is not
+financial advice.
 
 Third-party components, each under its own licence:
 
 Bundled files
-- web/vendor/supabase.js: supabase-js 2.120.0, MIT License (web/vendor/supabase.LICENSE).
 - web/fonts: Geist (Copyright 2024 The Geist Project Authors), SIL Open Font License 1.1 (web/fonts/OFL-Geist.txt).
 - analyst/fonts: Liberation Sans (SIL OFL 1.1), Droid Sans Fallback and Nanum Gothic (Apache 2.0 / SIL OFL 1.1),
   unmodified; see analyst/fonts/README.md.
 
-Python packages (installed from requirements.txt, not bundled)
-- FastAPI, Starlette, httpx, PyJWT, python-pptx, rapidocr, uvicorn: MIT or BSD.
-- lxml, python-multipart, reportlab, XlsxWriter: BSD.
-- pypdfium2 (PDFium): Apache 2.0 / BSD.
-- Pillow: MIT-CMU (HPND).
-- onnxruntime: MIT.
+Installed by the installer (not bundled)
+- uv (Astral): MIT or Apache 2.0. Python (python-build-standalone): PSF License.
+- Python packages from requirements.txt:
+  - FastAPI, Starlette, httpx, anthropic, python-pptx, rapidocr, uvicorn: MIT, BSD or Apache 2.0.
+  - lxml, python-multipart, reportlab, XlsxWriter: BSD.
+  - pypdfium2 (PDFium): Apache 2.0 / BSD.
+  - Pillow: MIT-CMU (HPND).
+  - onnxruntime: MIT.
+
+The AI tools the user may connect (Claude Code, Codex, the Claude API, OpenRouter) are the user's own, under their
+providers' terms; filing.io does not include them.
