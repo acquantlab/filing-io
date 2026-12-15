@@ -2,3 +2,9 @@
 *.py text eol=lf
 *.pdf binary
 *.png binary
+*.sh text eol=lf
+# not in the download the installer gets (GitHub's archive of the repository)
+/bench export-ignore
+/docs export-ignore
+/tests export-ignore
+/.github export-ignore

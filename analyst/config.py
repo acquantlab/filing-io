@@ -25,7 +25,7 @@ MAX_QUEUED_JOBS = 10
 MAX_UPLOAD = 50_000_000
 KEEP_PRIVATE_DAYS = 30         # uploads and pasted addresses: deleted 30 days after they were last opened
 KEEP_CACHE_DAYS = 30           # downloaded files
-IDLE_MINUTES = 15              # no page open and nothing running for this long: the app quits
+IDLE_MINUTES = float(_env("FILINGIO_IDLE_MINUTES") or "15")    # no page open and nothing running for this long: the app quits
 
 
 def sec_user_agent() -> str:

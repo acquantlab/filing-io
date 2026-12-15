@@ -1,0 +1,72 @@
+# The tests, and the one-line installer on macOS, Windows and Linux (installed from this checkout, started, quit).
+name: tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt pytest
+      - run: python -m pytest -q
+
+  install:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      FILINGIO_SOURCE: ${{ github.workspace }}
+      FILINGIO_NO_START: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install (macOS, Linux)
+        if: runner.os != 'Windows'
+        run: sh install.sh
+      - name: Install (Windows)
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: .\install.ps1
+      - name: The app icon is there
+        shell: bash
+        run: |
+          case "$RUNNER_OS" in
+            macOS)   test -x ~/Applications/filing.io.app/Contents/MacOS/filing.io
+                     test -s ~/Applications/filing.io.app/Contents/Resources/filing.io.icns ;;
+            Linux)   test -f ~/.local/share/applications/filing-io.desktop ;;
+            Windows) powershell -NoProfile -c "if (-not (Test-Path (Join-Path ([Environment]::GetFolderPath('Programs')) 'filing.io.lnk'))) { exit 1 }" ;;
+          esac
+      - name: Starts, answers, quits
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then PY=~/.filing-io/venv/Scripts/python.exe; else PY=~/.filing-io/venv/bin/python; fi
+          "$PY" ~/.filing-io/app/launch.py --no-browser &
+          for i in $(seq 1 90); do curl -sf http://127.0.0.1:8765/healthz && break; sleep 1; done
+          curl -sf http://127.0.0.1:8765/api/status
+          curl -sf http://127.0.0.1:8765/ | grep -q '<title>'
+          # a page of another site is refused; the app's own page is not
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -H 'Origin: https://evil.example' --data '{}' http://127.0.0.1:8765/api/quit)" = 403
+          curl -sf -X POST -H 'Content-Type: application/json' -H 'Origin: http://127.0.0.1:8765' --data '{}' http://127.0.0.1:8765/api/quit
+          sleep 5
+          ! curl -sf -m 2 http://127.0.0.1:8765/healthz
+      - name: Uninstall (macOS, Linux)
+        if: runner.os != 'Windows'
+        run: sh install.sh --uninstall && test ! -e ~/.filing-io
+      - name: Uninstall (Windows)
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $env:FILINGIO_UNINSTALL = 1
+          .\install.ps1
+          if (Test-Path "$HOME\.filing-io") { exit 1 }
