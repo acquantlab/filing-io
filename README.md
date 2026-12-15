@@ -9,7 +9,7 @@ computer, needs no account, and is open source.
 <p align="center"><img src="docs/screenshots/reading.gif" width="820" alt="The lens reading Costco's 2026 balance sheet, figure by figure"></p>
 
 [![tests](https://github.com/acquantlab/filing-io/actions/workflows/test.yml/badge.svg)](https://github.com/acquantlab/filing-io/actions/workflows/test.yml)
-[![licence: AGPL-3.0](https://img.shields.io/badge/licence-AGPL--3.0-blue)](LICENSE)
+[![licence: Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-blue)](LICENSE)
 ![macOS · Windows · Linux](https://img.shields.io/badge/runs%20on-macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-lightgrey)
 
 ## Install
@@ -242,9 +242,9 @@ when a version is published.
 
 ## Licence
 
-filing.io is under the [GNU AGPL-3.0](LICENSE). You may use, study, change and share it. If you distribute it, or run a
-changed version as a service for others, you must share its source under the same licence. [NOTICE](NOTICE) lists
-the third-party components.
+filing.io is under the [Apache License 2.0](LICENSE). You may use, change and share it, at work and for commercial
+purposes too, as long as copies keep the LICENSE and [NOTICE](NOTICE) files. The licence gives no right to the name
+filing.io or its logo. NOTICE also lists the third-party components.
 
 filing.io is a tool for reading documents. It is not financial advice.
 
