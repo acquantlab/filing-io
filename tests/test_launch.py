@@ -32,7 +32,9 @@ def test_mac_app_starts_the_launcher_in_the_background(tmp_path, monkeypatch):
     line = script.strip().splitlines()[-1]
     assert shlex.split(line)[:2] == ["/Users/Ann Lee/.filing-io/venv/bin/python", "/Users/Ann Lee/.filing-io/app/launch.py"]
     assert line.endswith("&")                                    # returns at once: opening it again opens the browser
-    assert (app / "Contents" / "Resources" / "filing.io.icns").read_bytes()[:4] == b"icns"
+    # the icon's name has no dot: macOS takes "filing.io" for a file of type "io" and shows the blank icon
+    assert "." not in info["CFBundleIconFile"]
+    assert (app / "Contents" / "Resources" / f"{info['CFBundleIconFile']}.icns").read_bytes()[:4] == b"icns"
 
 
 def test_linux_entry_quotes_its_paths(tmp_path, monkeypatch):

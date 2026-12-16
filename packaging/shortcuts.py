@@ -47,7 +47,7 @@ def mac_bundle(apps: Path = Path.home() / "Applications") -> Path:
     (app / "Contents" / "MacOS").mkdir(parents=True)
     (app / "Contents" / "Resources").mkdir()
     plist = {"CFBundleName": NAME, "CFBundleDisplayName": NAME, "CFBundleIdentifier": "com.acquantlab.filing-io",
-             "CFBundleExecutable": NAME, "CFBundleIconFile": NAME, "CFBundlePackageType": "APPL",
+             "CFBundleExecutable": NAME, "CFBundleIconFile": "AppIcon", "CFBundlePackageType": "APPL",
              "CFBundleShortVersionString": "1.0", "CFBundleVersion": "1", "LSMinimumSystemVersion": "12.0",
              "LSUIElement": True}                       # no Dock icon of its own: the app lives in the browser
     with open(app / "Contents" / "Info.plist", "wb") as f:
@@ -60,7 +60,9 @@ def mac_bundle(apps: Path = Path.home() / "Applications") -> Path:
     art = Image.open(ICON).convert("RGBA").resize((824, 824), Image.LANCZOS)
     canvas = Image.new("RGBA", (1024, 1024))
     canvas.paste(art, (100, 100), art)
-    canvas.save(app / "Contents" / "Resources" / f"{NAME}.icns")
+    # named without a dot: macOS reads "filing.io" as a file "filing" of type "io", finds no icon and shows the
+    # blank one
+    canvas.save(app / "Contents" / "Resources" / "AppIcon.icns")
     return app
 
 

@@ -43,7 +43,7 @@ jobs:
         run: |
           case "$RUNNER_OS" in
             macOS)   test -x ~/Applications/filing.io.app/Contents/MacOS/filing.io
-                     test -s ~/Applications/filing.io.app/Contents/Resources/filing.io.icns ;;
+                     test -s ~/Applications/filing.io.app/Contents/Resources/AppIcon.icns ;;
             Linux)   test -f ~/.local/share/applications/filing-io.desktop ;;
             Windows) powershell -NoProfile -c "if (-not (Test-Path (Join-Path ([Environment]::GetFolderPath('Programs')) 'filing.io.lnk'))) { exit 1 }" ;;
           esac
