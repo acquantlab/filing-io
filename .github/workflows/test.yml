@@ -38,6 +38,37 @@ jobs:
         if: runner.os == 'Windows'
         shell: powershell
         run: .\install.ps1
+      - name: The installer's downloads try again after a passing error (Windows PowerShell)
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          # a local server answers /<n>/<name> with 504 to the first n requests for <name>, then with how many came
+          Set-Content "$env:RUNNER_TEMP\srv.py" @'
+          import collections, http.server
+          seen = collections.Counter()
+          class H(http.server.BaseHTTPRequestHandler):
+              def do_GET(self):
+                  fails, name = self.path.strip('/').split('/')
+                  seen[name] += 1
+                  self.send_response(504 if seen[name] <= int(fails) else 200)
+                  self.send_header('Content-Type', 'text/plain'); self.end_headers()
+                  self.wfile.write(str(seen[name]).encode())
+              def log_message(self, *a): pass
+          http.server.HTTPServer(('127.0.0.1', 8799), H).serve_forever()
+          '@
+          $srv = Start-Process python "$env:RUNNER_TEMP\srv.py" -NoNewWindow -PassThru
+          try {
+              $ast = [Management.Automation.Language.Parser]::ParseFile("$PWD\install.ps1", [ref]$null, [ref]$null)
+              . ([scriptblock]::Create($ast.Find({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Download' }, $true).Extent.Text))
+              for ($i = 0; $i -lt 50; $i++) { try { Invoke-WebRequest http://127.0.0.1:8799/0/up -UseBasicParsing | Out-Null; break } catch { Start-Sleep -Milliseconds 200 } }
+              $out = "$env:RUNNER_TEMP\dl"
+              Download http://127.0.0.1:8799/3/a $out
+              if ((Get-Content $out) -ne '4') { throw 'the download did not arrive at its 4th try' }
+              $gaveUp = $false
+              try { Download http://127.0.0.1:8799/9/b $out } catch { $gaveUp = $_.Exception.Message -match '504' }
+              if (-not $gaveUp) { throw 'the download did not give up with the 504' }
+              if ((Invoke-WebRequest http://127.0.0.1:8799/0/b -UseBasicParsing).Content -ne '5') { throw 'the download was not tried 4 times' }
+          } finally { Stop-Process $srv }
       - name: The app icon is there
         shell: bash
         run: |
