@@ -20,10 +20,10 @@ $UvVersion = '0.13.15'
 function Say($m) { Write-Host "filing.io: $m" }
 
 function Download($url, $out) {
-    # three tries, 2 and 4 seconds apart (install.sh: curl --retry): GitHub sometimes answers with a passing error (504)
+    # four tries, 2, 4 and 6 seconds apart (install.sh: curl --retry 3): GitHub sometimes answers with a passing error (504)
     for ($i = 1; ; $i++) {
         try { Invoke-WebRequest $url -OutFile $out -UseBasicParsing; return }
-        catch { if ($i -ge 3) { throw }; Start-Sleep -Seconds (2 * $i) }
+        catch { if ($i -ge 4) { throw }; Start-Sleep -Seconds (2 * $i) }
     }
 }
 
