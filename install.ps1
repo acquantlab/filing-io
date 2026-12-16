@@ -19,6 +19,14 @@ $UvVersion = '0.13.15'
 
 function Say($m) { Write-Host "filing.io: $m" }
 
+function Download($url, $out) {
+    # three tries, 2 and 4 seconds apart (install.sh: curl --retry): GitHub sometimes answers with a passing error (504)
+    for ($i = 1; ; $i++) {
+        try { Invoke-WebRequest $url -OutFile $out -UseBasicParsing; return }
+        catch { if ($i -ge 3) { throw }; Start-Sleep -Seconds (2 * $i) }
+    }
+}
+
 function Latest-Release {
     # the tag of the latest release, from where github.com/.../releases/latest redirects; main if there is none yet
     try {
@@ -91,7 +99,7 @@ try {
     if ($have -ne $UvVersion) {
         Say "downloading uv $UvVersion"
         $zip = Join-Path $Tmp 'uv.zip'
-        Invoke-WebRequest "https://github.com/astral-sh/uv/releases/download/$UvVersion/uv-$T.zip" -OutFile $zip -UseBasicParsing
+        Download "https://github.com/astral-sh/uv/releases/download/$UvVersion/uv-$T.zip" $zip
         if ((Get-FileHash $zip -Algorithm SHA256).Hash.ToLower() -ne $Sum) { throw 'the uv download does not match its checksum: not installed' }
         Expand-Archive $zip -DestinationPath (Join-Path $Tmp 'uv') -Force
         New-Item -ItemType Directory -Force (Join-Path $Dir 'uv') | Out-Null
@@ -108,7 +116,7 @@ try {
             Copy-Item -Destination $New -Recurse -Force
     } else {
         $zip = Join-Path $Tmp 'app.zip'
-        Invoke-WebRequest "https://github.com/$Repo/archive/$Ref.zip" -OutFile $zip -UseBasicParsing
+        Download "https://github.com/$Repo/archive/$Ref.zip" $zip
         Expand-Archive $zip -DestinationPath (Join-Path $Tmp 'src') -Force
         $top = Get-ChildItem (Join-Path $Tmp 'src') -Directory | Select-Object -First 1
         Move-Item $top.FullName $New
