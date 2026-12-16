@@ -23,6 +23,7 @@ export const THEMES = {
 
 // the figures read, tinted on the white page in both themes (Blue at 14 %; the figure being read, a little stronger)
 export const PAGE = { rgb: "0, 82, 255", read: 0.14, live: 0.32 };
+COLORS.mark = `rgba(${PAGE.rgb}, ${PAGE.live})`;     // the stroke under the figure in the lens
 
 const DEFAULT = "light";
 let current = DEFAULT;

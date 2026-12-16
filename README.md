@@ -2,11 +2,11 @@
 
 **Reads a US company's SEC filings figure by figure, and cites the page of every one.**
 
-Open a 10-K and a lens moves over the real pages, reading each figure. The statements are checked, and you can
-download them as a PDF report, slides or an Excel workbook, with every number linked to its page. It runs on your own
-computer, needs no account, and is open source.
+Open a 10-K and a magnifying lens moves over the real pages, reading each figure. The statements are checked, and you
+can download them as a PDF report, slides or an Excel workbook, with every number linked to its page. It runs on your
+own computer, needs no account, and is open source.
 
-<p align="center"><img src="docs/screenshots/reading.gif" width="820" alt="The lens reading Costco's 2026 balance sheet, figure by figure"></p>
+<p align="center"><img src="docs/screenshots/reading.gif" width="820" alt="The lens magnifying each figure of Apple's 2026 income statement and highlighting it on the page"></p>
 
 [![tests](https://github.com/acquantlab/filing-io/actions/workflows/test.yml/badge.svg)](https://github.com/acquantlab/filing-io/actions/workflows/test.yml)
 [![licence: Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-blue)](LICENSE)
@@ -84,8 +84,8 @@ On Windows, run `$env:FILINGIO_UNINSTALL = 1` first, then the install line, in t
    - IPO prospectuses: S-1 and F-1
 
    You can also paste the address of a PDF or HTML document, or drop a file on the page.
-2. **Read it.** The lens highlights each figure it reads on the original pages. How a figure is read depends on the
-   document:
+2. **Read it.** The lens magnifies each figure it reads on the original pages and highlights it there. How a figure is
+   read depends on the document:
    - **Inline XBRL filings:** from their tags.
    - **PDF and HTML:** from their tables.
    - **Scans:** with OCR, run on your computer.

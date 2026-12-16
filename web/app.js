@@ -1,4 +1,4 @@
-import { Lens } from "./lens.js";
+import { Lens, stroke } from "./lens.js";
 import { THEMES, PAGE, applyTheme, savedTheme, themeId } from "./themes.js";
 import { LANGS, NATIVE, REPORT, UI } from "./i18n.js";
 
@@ -417,8 +417,9 @@ const L = () => REPORT[state.analysis?.lang] || REPORT.en;
 
 // pacing: base seconds per stop, compressed for long documents, never by skipping figures
 const BASE = { fig: 0.28, key: 0.7, head: 0.45, walk: 0.034, minHop: 0.12, maxHop: 1.4 };
-const targetSeconds = (n) => Math.max(7, Math.min(36, 5 + n * 0.055));
-const KEY_DWELL = 0.45;   // a headline figure stays selected long enough to read, however fast the pace
+// about a fifth of a second a figure: slow enough to read each one in the glass
+const targetSeconds = (n) => Math.max(12, Math.min(120, 6 + n * 0.2));
+const KEY_DWELL = 0.9;    // a headline figure stays in the glass long enough to read, however fast the pace
 const HEADLINE = new Set(["revenue", "net_income", "eps_diluted", "cfo"]);
 const headline = (s) => s.type === "f" && s.fact.key && s.fact.role === "cur" && HEADLINE.has(s.fact.metric);
 const smooth = (u) => u * u * (3 - 2 * u);
@@ -792,6 +793,7 @@ class Director {
   // nothing read yet: the marks, the sheet's tables, the counters, the list of pages
   reset() {
     this.idx = -1; this.marks = []; this.cur = null; this.done = false;
+    this.lens.show(null);
     this.count = 0; this.page = null;
     $("#sx-card").hidden = true; $("#sx-card").innerHTML = "";
     this.st = new Statements(this.a, this.planned, true);
@@ -942,9 +944,12 @@ class Director {
     if (this.cur) this.cur.t1 = now;
     this.cur = null;
     this.caption(s);
-    if (s.type !== "f") return;
-    const text = s.el.textContent.trim();
-    this.cur = { r: s.r, t: now, i: this.idx, n: Math.max(1, Math.min(24, text.length)) };
+    if (s.type !== "f") { this.lens.show(null); return; }
+    // the figure in its own type; on a scanned or PDF page the words over the picture are transparent: dark ink
+    const cs = this.doc.defaultView.getComputedStyle(s.el), clear = /^rgba\(.*,\s*0(\.0+)?\)$|^transparent$/;
+    this.lens.show(s.el.textContent.trim(), { fontStyle: cs.fontStyle, fontWeight: cs.fontWeight,
+      fontFamily: cs.fontFamily, size: parseFloat(cs.fontSize) || 14, color: clear.test(cs.color) ? "#111" : cs.color });
+    this.cur = { r: s.r, t: now, i: this.idx };
     this.marks.push(this.cur);
     this.count++;
     this.progress();
@@ -976,18 +981,14 @@ class Director {
     this.capSize = { w: caption.offsetWidth, h: caption.offsetHeight };
   }
 
-  // The figures read stay tinted on the page: the live one grows over its characters behind the ring, then settles
-  // into the lighter tint, so every figure read remains marked.
+  // The figures read stay marked on the page: the highlighter's stroke runs under the live one (and under its
+  // enlarged copy in the glass), then settles into a lighter tint, so every figure read remains marked.
   draw() {
     const s = this.scale, dpr = this.dpr, now = this.clock;
     const set = (ctx) => { ctx.setTransform(dpr * s, 0, 0, dpr * s, -this.cam.x * s * dpr, -this.cam.y * s * dpr); };
-    const sweep = Math.max(0.1, 0.32 / (this.pace?.mul || 1)), settle = 0.55;
+    const sweep = Math.max(0.12, 0.42 / (this.pace?.mul || 1)), settle = 0.55;
     const top = this.cam.y - 60, bottom = this.cam.y + this.H / s + 60;
-    const grown = (mk) => {
-      if (reduced) return 1;
-      const g = easeOut(Math.min(1, (now - mk.t) / sweep));
-      return Math.ceil(g * mk.n) / mk.n;
-    };
+    const grown = (mk) => reduced ? 1 : easeOut(Math.min(1, (now - mk.t) / sweep));
 
     // on the page (multiplied, so the print stays black)
     const m = marksCv.getContext("2d");
@@ -999,7 +1000,7 @@ class Director {
       if (r.y > bottom || r.y + r.h < top) continue;
       const rest = mk === this.cur ? 0 : smooth(Math.min(1, (now - (mk.t1 ?? mk.t)) / settle));
       m.fillStyle = `rgba(${PAGE.rgb}, ${PAGE.live + (PAGE.read - PAGE.live) * rest})`;
-      m.fillRect(r.x - 2, r.y, (r.w + 4) * grown(mk), r.h);
+      stroke(m, r.x - 2, r.y + 1, (r.w + 4) * grown(mk), r.h - 1);
     }
 
     // above the page: the lens
@@ -1007,11 +1008,12 @@ class Director {
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.clearRect(0, 0, liveCv.width, liveCv.height);
     set(c);
-    this.lens.draw(c, 1 / s);
+    this.lens.mark = this.cur ? grown(this.cur) : 1;
+    this.lens.draw(c, 1 / s, dpr);
 
-    // the caption hangs under the ring and follows it; near the bottom edge it goes above
+    // the caption hangs under the lens and follows it; near the bottom edge it goes above
     if (!caption.hidden && this.capSize) {
-      const { w, h } = this.capSize, R = this.lens.R * s + 2;
+      const { w, h } = this.capSize, R = this.lens.radius() * s + 2;
       const cx = (this.lens.x - this.cam.x) * s, cy = (this.lens.y - this.cam.y) * s;
       const x = Math.max(8, Math.min(this.W - w - 8, cx - w / 2));
       const y = cy + R + 10 + h > this.H - 90 ? cy - R - 10 - h : cy + R + 10;
