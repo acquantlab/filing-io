@@ -47,6 +47,21 @@ jobs:
             Linux)   test -f ~/.local/share/applications/filing-io.desktop ;;
             Windows) powershell -NoProfile -c "if (-not (Test-Path (Join-Path ([Environment]::GetFolderPath('Programs')) 'filing.io.lnk'))) { exit 1 }" ;;
           esac
+      - name: macOS shows the icon's picture, not the blank app icon
+        if: runner.os == 'macOS'
+        run: |
+          osascript -l JavaScript -e 'ObjC.import("AppKit"); function run(a) { $.NSWorkspace.sharedWorkspace.iconForFile(a[0]).TIFFRepresentation.writeToFileAtomically(a[1], true) }' \
+            ~/Applications/filing.io.app "$RUNNER_TEMP/icon.tiff"
+          ~/.filing-io/venv/bin/python - "$RUNNER_TEMP/icon.tiff" <<'PY'
+          import sys
+          from PIL import Image, ImageSequence
+          im = max((f.convert("RGBA") for f in ImageSequence.Iterator(Image.open(sys.argv[1]))), key=lambda f: f.width)
+          opaque = [p for p in im.getdata() if p[3] > 200]
+          blue = sum(1 for r, g, b, a in opaque if b > 200 and r < 80 and g < 140)     # the icon's blue, #0052FF
+          share = blue / max(1, len(opaque))
+          print(f"{im.width}x{im.height} icon, {share:.0%} of it the icon's blue")
+          sys.exit(0 if share > 0.3 else 1)
+          PY
       - name: No installed file is marked as downloaded (what makes Gatekeeper and SmartScreen check a program)
         if: runner.os == 'macOS'
         run: |
