@@ -1,14 +1,16 @@
 """Automatic updates: filing.io follows the versions published on GitHub as releases.
 
 While the app runs, at most every 12 hours, the launcher asks GitHub for the latest release: one request to
-github.com that sends nothing about the user. A version different from the one installed is downloaded and unpacked
-beside the app. When the app quits, a separate process installs it: first the packages, then the app folder is
-swapped. Nothing is replaced while the app runs, because Windows locks the files of a running program. The next start
-runs the new version. If anything fails, the version in place stays, and the next check tries again.
+github.com that sends nothing about the user. Settings, Check for updates, asks at once. A version different from the
+one installed is downloaded and unpacked beside the app. When the app quits, a separate process installs it: first the
+packages, then the app folder is swapped. Nothing is replaced while the app runs, because Windows locks the files of a
+running program. The next start runs the new version; after Settings, Update now, the installer starts it itself. If
+anything fails, the version in place stays, and the next check tries again.
 
-An app installed from a local copy (VERSION "dev") never updates itself; FILINGIO_NO_UPDATE=1 turns updates off.
+Only the app the installer put in HOME/app updates itself: not a local copy (VERSION "dev"), and not with
+FILINGIO_NO_UPDATE=1.
 
-    python updater.py --apply HOME      (launch.py starts it when it quits; it uses the standard library only)
+    python updater.py --apply HOME [--restart]     (launch.py starts it when it quits; standard library only)
 """
 from __future__ import annotations
 
@@ -21,6 +23,7 @@ import ssl
 import subprocess
 import sys
 import tarfile
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -32,6 +35,7 @@ TAG = re.compile(r"v\d+(\.\d+){1,3}")
 EVERY = 12 * 3600
 MAX_DOWNLOAD = 100_000_000
 log = logging.getLogger("filingio.update")
+_checking = threading.Lock()                        # one check at a time: the launcher's and the page's
 
 
 def installed(app: Path) -> str:
@@ -40,6 +44,13 @@ def installed(app: Path) -> str:
         return (app / "VERSION").read_text(encoding="utf-8").strip()
     except OSError:
         return ""
+
+
+def enabled(home: Path, app: Path) -> bool:
+    """Whether this app updates itself: installed by the installer (a release or main), and updates not turned off."""
+    current = installed(app)
+    return not os.environ.get("FILINGIO_NO_UPDATE") and (current == "main" or bool(TAG.fullmatch(current))) \
+        and app.resolve() == (home / "app").resolve()
 
 
 def _context() -> ssl.SSLContext:
@@ -55,9 +66,10 @@ class _Stay(urllib.request.HTTPRedirectHandler):
         return None
 
 
-def latest() -> str | None:
+def latest(strict: bool = False) -> str | None:
     """The tag of the latest release, read from where github.com/…/releases/latest redirects (not the API, whose
-    hourly limit a university network shares)."""
+    hourly limit a university network shares). None when there is none; when GitHub cannot be reached, None too, or
+    the error if strict."""
     opener = urllib.request.build_opener(_Stay, urllib.request.HTTPSHandler(context=_context()))
     req = urllib.request.Request(f"{GITHUB}/{REPO}/releases/latest", method="HEAD",
                                  headers={"User-Agent": "filing.io updater"})
@@ -67,6 +79,8 @@ def latest() -> str | None:
     except urllib.error.HTTPError as e:
         where = e.headers.get("Location", "") if e.code in (301, 302, 303, 307, 308) else ""
     except OSError:
+        if strict:
+            raise
         return None
     m = re.search(r"/releases/tag/([^/?#]+)$", where)
     return m.group(1) if m and TAG.fullmatch(m.group(1)) else None
@@ -105,25 +119,53 @@ def stage(home: Path, tag: str) -> None:
     log.info("version %s downloaded: it is installed when filing.io closes", tag)
 
 
-def check(home: Path, app: Path) -> None:
-    """Called by the launcher while the app runs; never raises."""
+def check(home: Path, app: Path, force: bool = False) -> None:
+    """Called by the launcher while the app runs (at most every 12 hours), and by Settings, Check for updates (force).
+    Never raises; a check already running is not doubled."""
+    if not _checking.acquire(blocking=False):
+        return
     try:
-        current = installed(app)
-        if os.environ.get("FILINGIO_NO_UPDATE") or not (current == "main" or TAG.fullmatch(current)):
+        if not enabled(home, app):
             return
-        state = home / "update.json"
+        if not force and time.time() - float(_state(home).get("checked") or 0) < EVERY:
+            return
         try:
-            checked = float(json.loads(state.read_text(encoding="utf-8")).get("checked", 0))
-        except (OSError, ValueError, AttributeError):
-            checked = 0
-        if time.time() - checked < EVERY:
+            tag = latest(strict=True)
+        except OSError:
+            _save(home, {"checked": time.time(), "latest": None, "error": True})
             return
-        tag = latest()
-        state.write_text(json.dumps({"checked": time.time(), "latest": tag}), encoding="utf-8")
-        if tag and tag != current:
+        _save(home, {"checked": time.time(), "latest": tag})
+        if tag and tag != installed(app):
             stage(home, tag)
     except Exception:
         log.warning("update check failed", exc_info=True)
+        _save(home, {**_state(home), "error": True})
+    finally:
+        _checking.release()
+
+
+def _state(home: Path) -> dict:
+    try:
+        d = json.loads((home / "update.json").read_text(encoding="utf-8"))
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _save(home: Path, d: dict) -> None:
+    try:
+        (home / "update.json").write_text(json.dumps(d), encoding="utf-8")
+    except OSError:
+        pass
+
+
+def status(home: Path, app: Path) -> dict:
+    """What Settings shows: the version installed, whether it updates itself, and how the last check went."""
+    d = _state(home)
+    auto = enabled(home, app)
+    return {"version": installed(app) or "dev", "auto": auto, "checking": _checking.locked(),
+            "latest": d.get("latest") if isinstance(d.get("latest"), str) else None,
+            "ready": ready_tag(home) if auto else None, "error": d.get("error") is True}
 
 
 def _read(p: Path) -> str:
@@ -137,15 +179,53 @@ def ready(home: Path) -> bool:
     return bool(TAG.fullmatch(_read(home / "update" / "ready"))) and (home / "update" / "new" / "updater.py").exists()
 
 
-def spawn_apply(home: Path) -> None:
-    """Starts the new version's own updater, detached, to install it once this process has exited."""
-    script = home / "update" / "new" / "updater.py"
+def ready_tag(home: Path) -> str | None:
+    """The version downloaded and waiting to be installed, if any."""
+    return _read(home / "update" / "ready") if ready(home) else None
+
+
+def _detached(home: Path) -> dict:
+    """A process that outlives the one starting it, with no window and no terminal."""
     kw: dict = {"cwd": str(home), "stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
     if os.name == "nt":
         kw["creationflags"] = 0x00000008 | 0x00000200        # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
     else:
         kw["start_new_session"] = True
-    subprocess.Popen([sys.executable, str(script), "--apply", str(home)], **kw)
+    return kw
+
+
+def spawn_apply(home: Path, restart: bool = False) -> None:
+    """Starts the new version's own updater, detached, to install it once this process has exited; with restart
+    (Update now), it then opens filing.io again."""
+    script = home / "update" / "new" / "updater.py"
+    restart = restart and "--restart" in _read(script)      # an updater older than Update now takes two arguments only
+    subprocess.Popen([sys.executable, str(script), "--apply", str(home)] + (["--restart"] if restart else []),
+                     **_detached(home))
+
+
+REOPEN_WAIT = 120                  # the first start of a new version can be slow (Windows scans the new files)
+
+
+def _relaunch(home: Path) -> None:
+    """Starts the app in place (the new version, or the old one if the update failed), as its icon does, and waits
+    until it is running (it writes HOME/port), at most REOPEN_WAIT seconds. Meanwhile the update's lock is still there:
+    an icon clicked now waits for it and then finds this app, instead of starting a second one."""
+    py = _venv_python(home)
+    if os.name == "nt" and (py.parent / "pythonw.exe").exists():
+        py = py.parent / "pythonw.exe"                          # no console window
+    start = time.time()
+    try:
+        subprocess.Popen([str(py), str(home / "app" / "launch.py"), "--reopen"], **_detached(home))
+    except OSError:
+        log.exception("filing.io could not be started again")
+        return
+    while time.time() - start < REOPEN_WAIT:
+        try:
+            if (home / "port").stat().st_mtime >= start - 2:
+                return
+        except OSError:
+            pass
+        time.sleep(0.5)
 
 
 def wait_while_updating(home: Path, limit: float = 900) -> None:
@@ -176,8 +256,9 @@ def _rename(src: Path, dst: Path) -> None:
             time.sleep(1)
 
 
-def apply(home: Path) -> bool:
-    """Installs the staged version: packages first, then the app folder. Returns True when it did."""
+def apply(home: Path, restart: bool = False) -> bool:
+    """Installs the staged version: packages first, then the app folder. Returns True when it did. With restart, the
+    app is started again afterwards, whether the update worked or not."""
     up, app = home / "update", home / "app"
     tag, new = _read(up / "ready"), up / "new"
     lock = home / "updating"
@@ -210,12 +291,18 @@ def apply(home: Path) -> bool:
         return False
     finally:
         shutil.rmtree(up, ignore_errors=True)
-        lock.unlink(missing_ok=True)
+        try:
+            if restart:
+                _relaunch(home)
+        finally:
+            lock.unlink(missing_ok=True)
 
 
-if __name__ == "__main__" and len(sys.argv) == 3 and sys.argv[1] == "--apply":
+if __name__ == "__main__" and len(sys.argv) in (3, 4) and sys.argv[1] == "--apply":
     target = Path(sys.argv[2])
     logging.basicConfig(filename=target / "filing-io.log", level=logging.INFO, encoding="utf-8",
                         format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    # the lock first: an icon clicked while the launcher exits waits for the update instead of starting the old app
+    (target / "updating").write_text(str(os.getpid()), encoding="utf-8")
     time.sleep(3)                   # the launcher exits first: Windows locks the files of a running program
-    apply(target)
+    apply(target, restart=sys.argv[3:] == ["--restart"])        # it removes the lock when done

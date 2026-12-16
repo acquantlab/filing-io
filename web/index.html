@@ -34,6 +34,7 @@
     </span>
   </div>
   <div class="end">
+    <button id="upd-chip" type="button" class="ai upd" hidden><span class="dot" aria-hidden="true"></span><span id="upd-text"></span></button>
     <button id="ai-state" type="button" class="ai" data-on="false" hidden><span class="dot" aria-hidden="true"></span><span id="ai-text"></span></button>
     <button id="open-settings" type="button" class="btn"><svg class="i" aria-hidden="true"><use href="#i-gear"/></svg><span data-i18n="settings">Settings</span></button>
   </div>
@@ -151,7 +152,7 @@
   </form>
 </dialog>
 
-<!-- Settings: the AI the user brings, the contact SEC asks for, quit. Keys go to the server on this computer only -->
+<!-- Settings: the AI the user brings, the contact SEC asks for, updates, quit. Keys go to the server on this computer only -->
 <dialog id="settings">
   <form id="set-form" novalidate>
     <h2 data-i18n="settings">Settings</h2>
@@ -175,8 +176,14 @@
     <label><span data-i18n="set_email">Your email</span><input id="set-email" type="email" autocomplete="email" maxlength="200"></label>
     <p class="note" data-i18n="set_email_note"></p>
     <hr>
+    <h3 id="upd-title" data-i18n="upd_title">Updates</h3>
+    <p id="upd-msg" class="note" role="status" aria-live="polite"></p>
     <div class="row end">
-      <span id="set-version" class="note"></span>
+      <button id="upd-check" type="button" class="btn" data-i18n="upd_check" hidden>Check for updates</button>
+      <button id="upd-install" type="button" class="btn pri" data-i18n="upd_install" hidden>Update now</button>
+    </div>
+    <hr>
+    <div class="row end">
       <button id="set-quit" type="button" class="link" data-i18n="set_quit">Quit filing.io</button>
       <button id="set-close" type="button" class="btn" data-i18n="close">Close</button>
     </div>

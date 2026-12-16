@@ -1,18 +1,19 @@
 """Starts filing.io on this computer and opens it in the browser. The app icon the installer makes runs this.
 
-Opened again while it runs, it only opens the browser. It quits when the page asks (Settings, Quit) or by itself
-when no page has been open for a while and nothing is being read (config.IDLE_MINUTES). It writes its log to
+Opened again while it runs, it only opens the browser. It quits when its last page is closed (a few seconds later,
+once nothing is being read), when the page asks (Settings, Quit), or when no page has been heard from for a while
+(config.IDLE_MINUTES: a browser that closed without a word). It writes its log to
 ~/.filing-io/filing-io.log: with no terminal (the icon, pythonw on Windows) there is nowhere else to write.
 
 It keeps itself up to date with the versions published on GitHub (updater.py): a new one is downloaded while the
-app runs and installed when it quits.
+app runs and installed when it quits; after Update now, filing.io then opens again by itself.
 
 Every start makes a new token (server.TOKEN), kept in ~/.filing-io/token, which only the user can read. The browser
 gets it through a small file in that folder that forwards to the app (as Jupyter does), so it never shows on a
 command line other users of the computer could list. Before reusing a running app, the launcher has it sign a
 nonce with the token: a program of another user that took the port cannot.
 
-    python launch.py [--no-browser]
+    python launch.py [--no-browser] [--reopen]      (--reopen: started by the updater after Update now)
 """
 from __future__ import annotations
 
@@ -126,7 +127,8 @@ def setup_log() -> None:
 def main() -> None:
     browser = "--no-browser" not in sys.argv
     setup_log()
-    updater.wait_while_updating(config.HOME)
+    if "--reopen" not in sys.argv:               # the updater keeps its lock until the app it reopened runs
+        updater.wait_while_updating(config.HOME)
     port = running_port()
     if port:
         log.info("already running on port %d", port)
@@ -158,8 +160,8 @@ def main() -> None:
             if server.QUIT.is_set():
                 log.info("quit from the page")
                 break
-            if server.idle_minutes() > config.IDLE_MINUTES and server.running() == 0:
-                log.info("no page open for %g minutes: quitting", config.IDLE_MINUTES)
+            if server.should_quit() and server.running() == 0:
+                log.info("no page open: quitting")
                 break
         srv.should_exit = True
 
@@ -178,7 +180,7 @@ def main() -> None:
     # a new version downloaded while it ran: installed now, by a process that outlives this one
     if ROOT == (config.HOME / "app").resolve() and updater.ready(config.HOME):
         log.info("installing the new version")
-        updater.spawn_apply(config.HOME)
+        updater.spawn_apply(config.HOME, restart=server.RESTART.is_set())
     # a reading still running when the user quits is not waited for
     logging.shutdown()
     os._exit(0)

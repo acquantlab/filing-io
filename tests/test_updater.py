@@ -1,6 +1,8 @@
 """Automatic updates (updater.py): GitHub is simulated on 127.0.0.1, uv and Python by small scripts."""
 import io
 import os
+import socket
+import subprocess
 import sys
 import tarfile
 import threading
@@ -123,9 +125,12 @@ def test_an_archive_that_is_not_filing_io_is_refused(github, tmp_path):
 def fake_tools(home: Path, uv_exit: int) -> Path:
     """uv and the venv's Python, as scripts that record how they were called."""
     calls = home / "calls.txt"
+    # the app reopened (launch.py) notes whether the update's lock is still held, then runs: it writes HOME/port
+    started = f'case "$*" in *launch.py*) [ -e "{home}/updating" ] && echo "lock held" >> "{calls}"; ' \
+              f'echo 8765 > "{home}/port";; esac\n'
     for exe, code in ((home / "uv" / "uv", uv_exit), (home / "venv" / "bin" / "python", 0)):
         exe.parent.mkdir(parents=True, exist_ok=True)
-        exe.write_text(f'#!/bin/sh\necho "{exe.name} $*" >> "{calls}"\nexit {code}\n')
+        exe.write_text(f'#!/bin/sh\necho "{exe.name} $*" >> "{calls}"\n{started}exit {code}\n')
         exe.chmod(0o755)
     return calls
 
@@ -169,6 +174,100 @@ def test_a_start_waits_for_an_update_being_installed(tmp_path):
 
 def test_check_never_raises(tmp_path, monkeypatch):
     app = installed_app(tmp_path, "v0.1.0")
-    monkeypatch.setattr(updater, "latest", lambda: (_ for _ in ()).throw(RuntimeError("boom")))
+    monkeypatch.setattr(updater, "latest", lambda strict=False: (_ for _ in ()).throw(RuntimeError("boom")))
     updater.check(tmp_path, app)                         # logged, not raised: the app goes on
     assert not updater.ready(tmp_path)
+
+
+# ---------------------------------------------------------------- Settings: Check for updates, Update now
+
+def test_check_for_updates_asks_at_once_and_says_how_it_went(github, tmp_path):
+    app = installed_app(tmp_path, "v0.1.0")
+    assert updater.status(tmp_path, app) == {"version": "v0.1.0", "auto": True, "checking": False, "latest": None,
+                                             "ready": None, "error": False}
+    updater.check(tmp_path, app)
+    assert updater.status(tmp_path, app)["ready"] == updater.ready_tag(tmp_path) == "v0.2.0"
+    hits = len(github["hits"])
+    updater.check(tmp_path, app, force=True)               # the button: GitHub is asked again within the 12 hours
+    assert github["hits"][hits:] == [f"/{updater.REPO}/releases/latest"]     # the same version is not downloaded twice
+
+
+def test_check_for_updates_with_the_latest_version(github, tmp_path):
+    app = installed_app(tmp_path, "v0.2.0")
+    updater.check(tmp_path, app, force=True)
+    s = updater.status(tmp_path, app)
+    assert s["latest"] == s["version"] == "v0.2.0" and s["ready"] is None and not s["error"]
+
+
+def test_check_for_updates_when_github_does_not_answer(github, tmp_path, monkeypatch):
+    app = installed_app(tmp_path, "v0.1.0")
+    with socket.socket() as s:                             # a port nothing listens on
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    monkeypatch.setattr(updater, "GITHUB", f"http://127.0.0.1:{port}")
+    updater.check(tmp_path, app, force=True)
+    s = updater.status(tmp_path, app)
+    assert s["error"] and s["ready"] is None
+
+
+def test_only_the_installed_app_updates_itself(github, tmp_path):
+    other = tmp_path / "a-copy"                            # a release unpacked by hand, outside ~/.filing-io/app
+    other.mkdir()
+    (other / "VERSION").write_text("v0.1.0\n")
+    assert not updater.enabled(tmp_path, other)
+    updater.check(tmp_path, other, force=True)
+    assert not github["hits"] and not updater.status(tmp_path, other)["auto"]
+
+
+def wait_for(path: Path, text: str, limit: float = 10) -> str:
+    end = time.time() + limit
+    while time.time() < end:
+        got = path.read_text() if path.exists() else ""
+        if text in got:
+            return got
+        time.sleep(0.1)
+    raise AssertionError(f"{text!r} not in {path}")
+
+
+@posix_only
+def test_update_now_installs_and_opens_filing_io_again(github, tmp_path):
+    app = installed_app(tmp_path, "v0.1.0")
+    updater.check(tmp_path, app)
+    calls = fake_tools(tmp_path, uv_exit=0)
+    assert updater.apply(tmp_path, restart=True)
+    assert updater.installed(app) == "v0.2.0"
+    lines = calls.read_text().splitlines()
+    # reopened with the lock still held: an icon clicked meanwhile waits, then finds it instead of starting another
+    assert lines[-2:] == [f"python {app / 'launch.py'} --reopen", "lock held"]
+    assert not (tmp_path / "updating").exists()
+
+
+@posix_only
+def test_update_now_opens_filing_io_again_even_when_the_update_fails(github, tmp_path):
+    app = installed_app(tmp_path, "v0.1.0")
+    updater.check(tmp_path, app)
+    calls = fake_tools(tmp_path, uv_exit=1)
+    assert not updater.apply(tmp_path, restart=True)
+    assert updater.installed(app) == "v0.1.0" and f"python {app / 'launch.py'} --reopen" in calls.read_text()
+
+
+@posix_only
+def test_the_updater_is_started_with_restart_as_the_launcher_starts_it(tmp_path):
+    """python updater.py --apply HOME --restart: what launch.py runs after Update now (nothing staged here)."""
+    app = installed_app(tmp_path, "v0.1.0")
+    calls = fake_tools(tmp_path, uv_exit=0)
+    subprocess.run([sys.executable, str(Path(updater.__file__)), "--apply", str(tmp_path), "--restart"], timeout=30,
+                   check=True)
+    assert wait_for(calls, "launch.py").splitlines()[0] == f"python {app / 'launch.py'} --reopen"
+
+
+@posix_only
+def test_an_updater_older_than_update_now_is_started_the_old_way(tmp_path, monkeypatch):
+    """An update to a version whose updater takes two arguments only: installed as at any quit, not reopened."""
+    new = tmp_path / "update" / "new"
+    new.mkdir(parents=True)
+    (new / "updater.py").write_text("# an old updater\n")
+    started = []
+    monkeypatch.setattr(updater.subprocess, "Popen", lambda args, **kw: started.append(args))
+    updater.spawn_apply(tmp_path, restart=True)
+    assert started[0][-2:] == ["--apply", str(tmp_path)]

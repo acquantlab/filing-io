@@ -298,9 +298,11 @@ def test_security_headers():
     assert page().get("/api/status").headers["cache-control"] == "no-store"
 
 
-def test_no_endpoint_runs_or_updates_anything():
+def test_no_endpoint_runs_anything():
+    """No endpoint runs a command or changes the app's configuration. Updates are the only thing the page can start,
+    and only of this repository's releases (test_lifecycle.py, test_updater.py)."""
     c = page()
-    for path in ("/api/update", "/api/config", "/api/exec", "/api/shell", "/docs", "/openapi.json"):
+    for path in ("/api/config", "/api/exec", "/api/shell", "/api/update/run", "/docs", "/openapi.json"):
         assert c.post(path, json={}).status_code in (404, 405), path
         assert c.get(path).status_code in (404, 405), path
 

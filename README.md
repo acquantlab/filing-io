@@ -35,8 +35,9 @@ The installer opens filing.io when it finishes. After that, open it like any oth
 - **Windows:** the Start menu or the desktop
 - **Linux:** the applications menu
 
-It opens in your browser at `http://127.0.0.1:8765`, an address only your computer can reach. It closes itself 15
-minutes after its last page is closed. You can also close it at once from Settings → Quit.
+It opens in your browser at `http://127.0.0.1:8765`, an address only your computer can reach. When you close its page,
+it closes itself a few seconds later (after it finishes a document it is still reading). You can also close it from
+Settings → Quit.
 
 **What you need first:** nothing. The installer gets its own Python with [uv](https://github.com/astral-sh/uv), and it
 checks uv's download against its SHA-256.
@@ -48,9 +49,10 @@ about 700 MB.
 
 **Updates:** automatic. The install line installs the latest version published on GitHub
 ([Releases](https://github.com/acquantlab/filing-io/releases)). After that, filing.io looks for a newer version at most
-twice a day while it runs. A new version is downloaded in the background, and installed when you close filing.io. The
-next time you open it, the new version runs. If an update fails, the version you have stays. The version you have is
-shown at the bottom of Settings.
+twice a day while it runs, and at once with Settings → Check for updates. A new version is downloaded in the
+background, and a note at the top of the page says it is ready. It is installed when you close filing.io, or at once
+with Settings → Update now, which then opens filing.io again. If an update fails, the version you have stays. Settings
+shows the version you have.
 
 **Will macOS or Windows block it?** Usually no. Gatekeeper on macOS and SmartScreen on Windows check programs that a
 browser downloaded, because the browser marks them as "downloaded from the internet". The install line downloads with
@@ -147,8 +149,8 @@ Two checks apply to what the AI writes:
   never receives them.
 - **SEC** asks programs that download its filings to say who uses them. You can give your email in Settings. Without
   one, filing.io sends only its own name.
-- **Updates:** at most twice a day, filing.io asks `github.com` for the latest release, and it sends nothing about
-  you. To turn updates off, set the environment variable `FILINGIO_NO_UPDATE=1`.
+- **Updates:** at most twice a day, and when you press Check for updates, filing.io asks `github.com` for the latest
+  release, and it sends nothing about you. To turn updates off, set the environment variable `FILINGIO_NO_UPDATE=1`.
 
 ## Accuracy
 
@@ -215,7 +217,7 @@ python3.12 -m venv .venv && .venv/bin/pip install -r requirements.txt pytest
 ```
 
 ```
-launch.py        starts the server, opens the browser, quits when idle
+launch.py        starts the server, opens the browser, quits when its page is closed
 server.py        the local web server (FastAPI): page, API, security checks
 analyst/         the engine (sources, reading, checks, AI, exports): see below
 web/             the page: plain HTML, CSS and JavaScript, no build step

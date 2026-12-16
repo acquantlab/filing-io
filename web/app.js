@@ -74,6 +74,7 @@ async function failure(r) {
   try { msg = (await r.json()).detail || msg; } catch {}
   if (r.status === 401 && !state.locked) {       // no token: the page was not opened from the app's icon
     state.locked = true;
+    pageClosed = true;                            // a dead page: it does not keep the app open
     document.body.innerHTML = `<p class="closed">${esc(msg)}</p>`;
   }
   return new HttpError(msg, r.status);
@@ -110,8 +111,54 @@ async function refreshStatus() {
   if (!state.locked) renderStatus();
 }
 
-// the open page tells the app it is there: the app closes itself a while after the last page is closed
-setInterval(() => { fetch("/api/ping").catch(() => {}); }, 60_000);
+// the open page tells the app it is there, every minute and with an id of its own, and says goodbye when it is
+// closed: the app quits a few seconds after its last page is closed (a reload pings again in time)
+const PAGE_ID = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
+let pageClosed = false;            // after Quit or Update now: this page no longer counts, even once filing.io reopens
+function ping() {
+  if (pageClosed) return;
+  fetch(`/api/ping?page=${PAGE_ID}`).then((r) => (r.ok ? r.json() : null))
+    .then((d) => { if (d) showUpdateChip(d.update); }).catch(() => {});
+}
+ping();
+setInterval(ping, 60_000);
+addEventListener("pagehide", () => {
+  fetch(`/api/bye?page=${PAGE_ID}`, { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" },
+    body: "{}" }).catch(() => {});
+});
+addEventListener("pageshow", (e) => { if (e.persisted) ping(); });             // back from the browser's cache
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") ping(); });
+
+// ------------------------------------------------------------------ updates
+
+// a new version downloaded in the background: a note in the bar, and Update now in Settings
+function showUpdateChip(tag) {
+  $("#upd-chip").hidden = !tag;
+  if (tag) $("#upd-text").textContent = $("#upd-chip").title = tr("upd_chip", tag);
+}
+
+let updTimer = 0;
+function renderUpdate(u) {
+  let msg = tr("upd_version", u.version);
+  if (!u.auto) msg += " " + tr("upd_off");
+  else if (u.checking) msg = tr("upd_checking");
+  else if (u.ready) msg = tr("upd_ready", u.ready);
+  else if (u.error) msg = tr("upd_error");
+  else if (u.latest === u.version) msg = tr("upd_latest", u.version);
+  $("#upd-msg").textContent = msg;
+  $("#upd-msg").classList.toggle("error", !!(u.auto && !u.checking && !u.ready && u.error));
+  $("#upd-check").hidden = !u.auto;
+  $("#upd-check").disabled = !!u.checking;
+  $("#upd-install").hidden = !u.ready;
+  $("#upd-install").disabled = !!u.checking;
+  showUpdateChip(u.ready);
+  clearTimeout(updTimer);
+  if (u.checking) updTimer = setTimeout(refreshUpdate, 1500);         // until the check (and download) is done
+}
+
+async function refreshUpdate() {
+  try { renderUpdate(await api("/api/update")); } catch { /* filing.io is closed */ }
+}
 
 // ------------------------------------------------------------------ settings
 
@@ -150,12 +197,12 @@ function renderSettings() {
     s.ai.providers.map((p) => `<option value="${esc(p.id)}">${esc(tr("prov_" + p.id))}</option>`).join("");
   $("#set-provider").value = s.ai.chosen || "";
   $("#set-email").value = s.sec_email || "";
-  $("#set-version").textContent = state.status?.version ? `filing.io ${state.status.version}` : "";
   renderProvider();
 }
 
 async function openSettings() {
   setMessage("");
+  refreshUpdate();
   try { state.settings = await api("/api/settings"); } catch (err) { toast(err.message); return; }
   renderSettings();
   if (!setBox.open) setBox.showModal();
@@ -192,8 +239,26 @@ $("#set-test").addEventListener("click", async () => {
     setMessage(r.ok ? tr("set_test_ok", r.name) : r.error, !r.ok);
   } catch (err) { setMessage(err.message, true); } finally { btn.disabled = false; }
 });
+$("#upd-chip").addEventListener("click", async () => {
+  await openSettings();
+  $("#upd-title").scrollIntoView({ block: "nearest" });
+});
+$("#upd-check").addEventListener("click", async () => {
+  $("#upd-check").disabled = true;
+  try { renderUpdate(await postJSON("/api/update/check", {})); } catch (err) {
+    $("#upd-msg").textContent = err.message;
+    $("#upd-check").disabled = false;
+  }
+});
+$("#upd-install").addEventListener("click", async () => {
+  try { await postJSON("/api/update/install", {}); } catch (err) { $("#upd-msg").textContent = err.message; return; }
+  pageClosed = true;
+  setBox.close();
+  document.body.innerHTML = `<p class="closed">${esc(tr("upd_installing"))}</p>`;
+});
 $("#set-quit").addEventListener("click", async () => {
   try { await postJSON("/api/quit", {}); } catch { /* already closed */ }
+  pageClosed = true;
   setBox.close();
   document.body.innerHTML = `<p class="closed">${esc(tr("quit_done"))}</p>`;
 });

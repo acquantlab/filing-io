@@ -33,6 +33,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 
+import updater
 from analyst import ai, config, pdfreport, pipeline, pptx_report, settings, sources, themes, xlsx_export
 from analyst.i18n import LANGS, NATIVE, accept_lang, set_ui, ui, ui_lang, using_ui
 
@@ -45,7 +46,17 @@ TOKEN = secrets.token_urlsafe(32)  # launch.py puts its own here, and in ~/.fili
 MAX_JSON = 64_000
 USER = "local"                     # one user: the owner of the computer
 QUIT = threading.Event()           # set by the page's Quit; launch.py then stops the server
-last_seen = time.monotonic()       # the last request of the page (it asks every minute while it is open)
+RESTART = threading.Event()        # set by Update now: launch.py installs the new version as it quits, then reopens
+last_seen = time.monotonic()       # the last request of a page (each asks every minute while it is open)
+# the pages open now, each with an id of its own: launch.py quits a few seconds after the last one is closed
+PAGE_ID = re.compile(r"[0-9a-f]{16,64}")
+# a page not heard from for this long is gone (a browser that crashed says nothing); as long as the old idle rule,
+# because a browser may put a background tab to sleep for minutes while it is still open
+PAGE_TTL = config.IDLE_MINUTES * 60
+CLOSE_GRACE = 10                   # seconds the last page closed is waited for: a reload comes back within them
+_pages: dict[str, float] = {}
+_closed_at: float | None = None    # when the last page said it was closed
+_presence = threading.Lock()
 
 
 @asynccontextmanager
@@ -189,9 +200,42 @@ def status():
 
 
 @app.get("/api/ping")
-def ping():
-    """The open page says it is there (launch.py quits a while after the last page is closed)."""
+def ping(page: str = ""):
+    """An open page says it is there, every minute; the answer tells it when a new version is ready."""
+    global _closed_at
+    page = page if PAGE_ID.fullmatch(page) else "legacy"     # a tab still open from before an update sends no id
+    with _presence:
+        if page in _pages or len(_pages) < 100:
+            _pages[page] = time.monotonic()
+            _closed_at = None
+    return {"ok": True, "update": updater.status(config.HOME, ROOT)["ready"]}
+
+
+@app.post("/api/bye")
+def bye(page: str = ""):
+    """A page is being closed (or reloaded: a reload pings again at once)."""
+    global _closed_at
+    with _presence:
+        _pages.pop(page, None)
+        if not _pages:
+            _closed_at = time.monotonic()
     return {"ok": True}
+
+
+def should_quit() -> bool:
+    """For launch.py: the last page was closed CLOSE_GRACE seconds ago and none came back, or no page has said
+    anything for config.IDLE_MINUTES (none was ever opened, or the browser closed without a word)."""
+    now = time.monotonic()
+    with _presence:
+        for p, t in list(_pages.items()):
+            if now - t > PAGE_TTL:
+                del _pages[p]
+        if _pages:
+            return False
+        closed = _closed_at
+    if closed is not None and now - max(closed, last_seen) > CLOSE_GRACE:
+        return True
+    return now - last_seen > config.IDLE_MINUTES * 60
 
 
 # ---------------------------------------------------------------- settings
@@ -235,6 +279,36 @@ async def test_ai():
 
 @app.post("/api/quit")
 def quit_app():
+    QUIT.set()
+    return {"ok": True}
+
+
+# ---------------------------------------------------------------- updates
+
+@app.get("/api/update")
+def update_status():
+    return updater.status(config.HOME, ROOT)
+
+
+@app.post("/api/update/check")
+def update_check():
+    """Check for updates: asks GitHub now, in the background, and downloads a new version; the page asks
+    /api/update until it is done."""
+    if not updater.enabled(config.HOME, ROOT):
+        return updater.status(config.HOME, ROOT)
+    threading.Thread(target=updater.check, args=(config.HOME, ROOT, True), daemon=True, name="update").start()
+    return {**updater.status(config.HOME, ROOT), "checking": True}
+
+
+@app.post("/api/update/install")
+def update_install():
+    """Update now: the app quits, the new version is installed, and filing.io opens again."""
+    if running():
+        raise HTTPException(409, ui("Aspetta che finisca la lettura in corso.", "Wait for the reading in progress to finish."))
+    s = updater.status(config.HOME, ROOT)
+    if not s["ready"] or s["checking"]:              # a check under way may be replacing the download
+        raise HTTPException(409, ui("Nessuna nuova versione da installare.", "No new version to install."))
+    RESTART.set()
     QUIT.set()
     return {"ok": True}
 
@@ -540,10 +614,6 @@ def _sweep_daily():
         except Exception:
             log.exception("sweep failed")
         time.sleep(86400)
-
-
-def idle_minutes() -> float:
-    return (time.monotonic() - last_seen) / 60
 
 
 if __name__ == "__main__":          # development: python server.py (launch.py is the app)
