@@ -1,10 +1,19 @@
 # filing.io
 
-**Reads a US company's SEC filings figure by figure, and cites the page of every one.**
+**Reads US companies' SEC filings figure by figure, cites the page of every figure, and compares companies side by
+side.**
 
-Open a 10-K and a magnifying lens moves over the real pages, reading each figure. The statements are checked, and you
-can download them as a PDF report, slides or an Excel workbook, with every number linked to its page. It runs on your
-own computer, needs no account, and is open source.
+filing.io has four services:
+- **Read.** Open a 10-K and a magnifying lens moves over the real pages, reading each figure. The statements are
+  checked, and you can download them as a PDF report, slides or an Excel workbook, with every number linked to its
+  page.
+- **Compare.** Put 2 to 8 companies side by side, on the figures you name or pick. Every figure is cited to its page,
+  and the comparison downloads as Excel, PDF, PowerPoint or CSV.
+- **Ask.** Ask a question in your own words, to the AI you bring. Every number in its answer is checked against the
+  filings.
+- **Library.** Everything read on this computer, ready to open, compare or remove.
+
+It runs on your own computer, needs no account, and is open source.
 
 <p align="center"><img src="docs/screenshots/reading.gif" width="820" alt="The lens magnifying each figure of Apple's 2026 income statement and highlighting it on the page"></p>
 
@@ -76,6 +85,13 @@ On Windows, run `$env:FILINGIO_UNINSTALL = 1` first, then the install line, in t
 
 ## What it does
 
+<p align="center"><img src="docs/screenshots/home.png" width="820" alt="The Home page: search a company, or open Compare, Ask or Library"></p>
+
+The bar at the top leads to the four services: Home (where you read a filing), Compare, Ask and Library. Each one has
+its own address, so the browser's back button and bookmarks work.
+
+### Read a filing
+
 <p align="center"><img src="docs/screenshots/search.png" width="49%" alt="Search a company"> <img src="docs/screenshots/statements.png" width="49%" alt="The statements, each line with its page"></p>
 
 1. **Find the document.** Search a company on SEC EDGAR. You can open these filings:
@@ -108,9 +124,59 @@ On Windows, run `$env:FILINGIO_UNINSTALL = 1` first, then the install line, in t
 
 The figures are read by rules, with no AI, so the same document always gives the same numbers.
 
+### Compare companies
+
+<p align="center"><img src="docs/screenshots/compare.png" width="820" alt="Apple, Microsoft and Alphabet compared on revenue, net margin, ROE and debt to equity, each figure with its page"></p>
+
+1. **Add the companies**, 2 to 8 of them. Search SEC EDGAR by name or ticker, or pick a document you already read.
+   You can choose the annual or the quarterly report. On Home, **+ Compare** next to a search result adds that
+   company.
+2. **Choose the figures.** Type them in your own words, in any of the nine languages, such as "net margin, debt".
+   Or pick a group: Size, Growth, Profitability, Financial strength or Cash. There are 54 figures:
+   - lines of the statements, such as revenue, net income, debt and free cash flow
+   - margins, ROE, ROA, net debt, debt to equity, the current ratio and interest coverage
+   - growth on the prior period
+3. **Read the comparison**, as a table or as charts. The best value of each figure is in green. With three
+   companies or more, the worst is in red. Each figure shows its change on the prior period, and its page: **p. 32**
+   opens that company's filing at that page. A ratio cites the pages of the figures it comes from.
+4. **Download it** as one of these:
+   - an Excel workbook: the values, the page of every figure, and the sources
+   - a PDF report, with a chart for each figure
+   - a PowerPoint deck, with a chart for each figure
+   - a CSV file
+
+A note says when the companies' periods differ. Currencies are never converted: a note names them, and amounts in
+different currencies are not ranked. A company whose filing has no statements shows "—", and a note names it.
+
+The address keeps the comparison, for example `/compare?c=AAPL,MSFT&m=net_margin,debt`, so you can bookmark it.
+
+### Ask a question
+
+Type a question such as "Who is more profitable, Apple or Microsoft, and who carries more debt?". Then this happens:
+
+1. The AI you connected (see [AI context](#ai-context-bring-your-own)) chooses the companies and the figures.
+2. filing.io finds the companies on SEC EDGAR and reads their filings by rules, as Compare does.
+3. The AI answers from those figures only. Every number in its answer must be one of them, and a sentence with any
+   other number is dropped.
+
+The answer comes with the comparison it rests on, with every page, and you can open that comparison in Compare.
+The Excel, PDF and PowerPoint downloads include the answer. A company that cannot be found or read is named under
+the answer. Without an AI, Ask shows how to connect one, and Compare gives the same figures for the companies and
+figures you pick.
+
+### Library
+
+<p align="center"><img src="docs/screenshots/library.png" width="820" alt="The Library: the documents read on this computer, by company"></p>
+
+The Library lists the documents read on this computer, by company. You can open a document, add it to a comparison,
+download its figures as Excel, or remove it. Your recent comparisons and questions are listed there too.
+
+Filings from SEC EDGAR stay until you remove them. Documents you upload or paste, and your questions to the AI, are
+private: they are deleted 30 days after you last opened them.
+
 ## AI context: bring your own
 
-If you want, an AI can put the figures in context. It writes these:
+If you want, an AI can put the figures in context, and answer your questions in Ask. In context, it writes these:
 - a short summary
 - the key points by theme, each with its page
 - recent news, each item with its link
@@ -144,6 +210,8 @@ Two checks apply to what the AI writes:
 
   This data is handled under your AI provider's terms. On OpenRouter, filing.io asks to use only providers that do not
   keep data.
+- **With Ask, the AI receives your question and the figures read** (the companies' names, the periods and the
+  values), never the text of the documents.
 - **Keys stay on your computer**, in `~/.filing-io/settings.json`, which only your user account can read. The page
   never receives them.
 - **SEC** asks programs that download its filings to say who uses them. You can give your email in Settings. Without
@@ -220,6 +288,7 @@ launch.py        starts the server, opens the browser, quits when its page is cl
 server.py        the local web server (FastAPI): page, API, security checks
 analyst/         the engine (sources, reading, checks, AI, exports): see below
 web/             the page: plain HTML, CSS and JavaScript, no build step
+                 (app.js: the router and the reader; compare.js, ask.js, library.js: the services)
 packaging/       the app icon on macOS, Windows and Linux
 install.sh/.ps1  the one-line installers
 updater.py       automatic updates from GitHub releases
@@ -232,6 +301,9 @@ The `analyst/` engine covers these parts:
 - tables, statements and checks
 - the AI you bring
 - PDF, PowerPoint and Excel exports
+- comparisons and their exports (`compare.py`, `compare_export.py`)
+- questions to the AI (`ask.py`)
+- the library of documents read (`pipeline.py`)
 - the nine languages
 
 ### Publishing a version

@@ -213,7 +213,7 @@ già letto non viene riletto. Le cifre non cambiano con la lingua.
 - **Tutti i documenti letti su questo computer**, raggruppati per società: documento, periodo, lingua, data di
   lettura. Il server li elenca da `~/.filing-io`:
   - i documenti SEC pubblici;
-  - i documenti privati di questo utente (caricati o incollati), che seguono la regola dei 7 giorni di oggi.
+  - i documenti privati di questo utente (caricati o incollati), che seguono la regola dei 30 giorni di `KEEP_PRIVATE_DAYS`.
 - **Azioni:** Apri, + Confronta, Scarica, Rimuovi. Rimuovi cancella dalla cache, e un documento SEC si può
   rileggere.
 - **Confronti e domande recenti**, salvati nel browser.
