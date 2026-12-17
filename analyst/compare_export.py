@@ -109,7 +109,7 @@ def _xlsx(tbl: dict, ask: Optional[dict]) -> bytes:
         ws.write_string(r2 + 1 + i, 0, c["title"], f_text)
         for j, m in enumerate(metrics):
             cell = tbl["cells"][m["key"]][i]
-            ws.write_string(r2 + 1 + i, 3 + j, _pages(cell["pages"]) if cell else "", f_page)
+            ws.write_string(r2 + 1 + i, 3 + j, _pages(cell["cites"]) if cell else "", f_page)
     r3 = r2 + len(comps) + 2
     for k, n in enumerate(tbl.get("notes") or []):
         ws.write_string(r3 + k, 0, n, f_note)
@@ -166,7 +166,7 @@ def csv(tbl: dict, lang: str) -> bytes:
             row = [_plain(c["title"]), _plain(c["flow"]), _plain(c["currency"])]      # text from the documents
             for m in tbl["metrics"]:
                 cell = tbl["cells"][m["key"]][i]
-                row += [cell["display"], repr(float(cell["value"])), _pages(cell["pages"])] if cell else ["", "", ""]
+                row += [cell["display"], repr(float(cell["value"])), _pages(cell["cites"])] if cell else ["", "", ""]
             w.writerow(row)
         return ("\ufeff" + out.getvalue()).encode("utf-8")
 
@@ -290,7 +290,7 @@ def _pdf(tbl: dict, ask: Optional[dict]) -> bytes:
             col = "#067a48" if tbl["best"].get(m["key"]) == i else "#cf202f" if is_worst(tbl, m["key"], i) else "#0a0b0d"
             ch = f'<br/><font size="6.5" color="#5b616e">{x(cell["change_display"])}</font>' if cell["change_display"] else ""
             row.append(Paragraph(f'<para alignment="right"><font color="{col}"><b>{x(cell["display"])}</b></font>{ch}'
-                                 f'<br/><font size="6.5" color="{R.ACCENT_HEX}">{x(_pages(cell["pages"]))}</font></para>', S["cell"]))
+                                 f'<br/><font size="6.5" color="{R.ACCENT_HEX}">{x(_pages(cell["cites"]))}</font></para>', S["cell"]))
         data.append(row)
     tb = Table(data, colWidths=[lw] + [cw] * len(comps), repeatRows=1)
     tb.setStyle(TableStyle(style))
@@ -359,7 +359,7 @@ def pptx(tbl: dict, lang: str, theme: str = "light", ask: Optional[dict] = None)
                 lines.append([(name, {"size": 11, "color": P.MUTED})])
                 lines.append([(disp, {"size": big, "bold": True, "color": col}),
                               ("   " + cell["change_display"] if cell["change_display"] else "", {"size": 11, "color": P.MUTED}),
-                              ("   " + _pages(cell["pages"]), {"size": 11, "color": dk.pal["accent"], "bold": True})])
+                              ("   " + _pages(cell["cites"]), {"size": 11, "color": dk.pal["accent"], "bold": True})])
                 lines[-1][0][1]["space"] = 8
             dk.text(s, Inches(9.2), Inches(1.4), P.W - Inches(9.2) - P.MARGIN, Inches(5), lines)
             unit = _unit(m["fmt"], div)

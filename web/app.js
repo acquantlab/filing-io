@@ -1,6 +1,9 @@
 import { Lens, stroke } from "./lens.js";
 import { THEMES, PAGE, applyTheme, savedTheme, themeId } from "./themes.js";
 import { LANGS, NATIVE, REPORT, UI } from "./i18n.js";
+import { initCompare } from "./compare.js";
+import { initAsk } from "./ask.js";
+import { initLibrary } from "./library.js";
 
 applyTheme(savedTheme());
 
@@ -10,6 +13,13 @@ applyTheme(savedTheme());
 const UI_LANG = LANGS.includes(document.documentElement.lang) ? document.documentElement.lang : "en";
 const tr = (k, ...a) => { const v = UI[UI_LANG][k] ?? UI.en[k]; return typeof v === "function" ? v(...a) : v; };
 
+const REPORT_LANG_KEY = "filing-report-lang";
+function savedReportLang() {
+  let l = null;
+  try { l = localStorage.getItem(REPORT_LANG_KEY); } catch {}
+  return LANGS.includes(l) ? l : UI_LANG;
+}
+
 function applyUI() {
   for (const el of document.querySelectorAll("[data-i18n]")) el.textContent = tr(el.dataset.i18n);
   for (const el of document.querySelectorAll("[data-i18n-html]")) el.innerHTML = tr(el.dataset.i18nHtml);
@@ -18,7 +28,7 @@ function applyUI() {
   for (const b of document.querySelectorAll(".pill .b[aria-controls]")) b.setAttribute("aria-label", b.textContent.trim());
   const langs = LANGS.map((c) => `<option value="${c}">${NATIVE[c]}</option>`).join("");
   const themes = Object.entries(THEMES).map(([id, th]) => `<option value="${id}">${th.name[UI_LANG] || th.name.en}</option>`).join("");
-  for (const el of document.querySelectorAll(".sel-lang")) { el.innerHTML = langs; el.value = UI_LANG; }   // the report follows the interface unless changed
+  for (const el of document.querySelectorAll(".sel-lang")) { el.innerHTML = langs; el.value = savedReportLang(); }   // the report follows the interface unless changed
   for (const el of document.querySelectorAll(".sel-ui")) { el.innerHTML = langs; el.value = UI_LANG; }
   for (const el of document.querySelectorAll(".sel-theme")) { el.innerHTML = themes; el.value = themeId(); }
   document.documentElement.classList.add("ui-ready");
@@ -32,6 +42,8 @@ document.addEventListener("change", (e) => {
     const secure = location.protocol === "http:" ? "" : "; Secure";
     document.cookie = `ui_lang=${encodeURIComponent(t.value)}; Path=/; Max-Age=31536000; SameSite=Lax${secure}`;
     location.reload();
+  } else if (t.matches("#opt-lang")) {
+    try { localStorage.setItem(REPORT_LANG_KEY, t.value); } catch {}
   } else if (t.matches(".sel-theme")) {
     applyTheme(t.value);
     for (const el of document.querySelectorAll(".sel-theme")) el.value = themeId();
@@ -91,10 +103,16 @@ async function api(path, opts = {}) {
 }
 const postJSON = (path, body) => api(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
+const TABS = { home: "home", compare: "compare", ask: "ask", library: "library" };
 function show(id) {
+  if (id !== "reader" && document.body.dataset.screen === "reader") { state.director?.stop(); openSheet(false); closeMenus(); }
   for (const s of document.querySelectorAll(".screen")) s.hidden = s.id !== id;
   document.body.dataset.screen = id;
   $("#bar-reader").hidden = $("#progress").hidden = id !== "reader";
+  for (const a of document.querySelectorAll(".tabs a")) {
+    if (TABS[id] === a.dataset.nav) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+  }
+  window.scrollTo(0, 0);
 }
 
 // the top right: the AI in use; a click opens the settings
@@ -322,6 +340,7 @@ function renderResults(res) {
       `<span class="name">${esc(c.name)}</span><span class="when">${c.ticker ? "" : esc(tr("sec_noticker", c.form))}</span><span class="go">${esc(tr("read_filing"))}</span></button>` +
       origButton(new URLSearchParams({ query }), `${tr("orig")}, ${c.name}`) +
       `<button class="toggle" type="button" aria-expanded="false" data-docs="${esc(query)}">${esc(tr("more_docs"))}<svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></button>` +
+      `<button class="toggle add" type="button" data-compare="${esc(query)}" title="${esc(tr("add_compare_t", c.name))}"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>${esc(tr("add_compare"))}</button>` +
       `</li></ul><ul class="filings sub" hidden></ul></div>`;
   }).join("");
 }
@@ -368,8 +387,24 @@ document.addEventListener("click", (e) => {
   const b = e.target.closest(".read[data-req]");
   if (b) return start(JSON.parse(b.dataset.req));
   const r = e.target.closest("[data-open]");
-  if (r) openAnalysis(r.dataset.open).catch((err) => toast(err.message));
+  if (r && !(e.metaKey || e.ctrlKey || e.shiftKey)) { e.preventDefault(); openAnalysis(r.dataset.open).catch((err) => toast(err.message)); return; }
   if (e.target.closest("#choose")) $("#file").click();
+  const tryIt = e.target.closest("[data-try]");
+  if (tryIt) return start({ kind: "sec", query: tryIt.dataset.try });
+  const add = e.target.closest("[data-compare]");
+  if (add) return navigate(compareHref(add.dataset.compare));
+  if (e.target.closest(".svc[data-act=read]")) { $("#q").focus(); $("#q").scrollIntoView({ block: "center", behavior: reduced ? "auto" : "smooth" }); }
+});
+
+// links inside the app (the tabs, the service cards, a comparison) change the screen without reloading the page
+document.addEventListener("click", (e) => {
+  const a = e.target.closest("a[data-link], a[data-nav]");
+  if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  const url = new URL(a.href, location.href);
+  if (url.origin !== location.origin) return;
+  e.preventDefault();
+  closeMenus();
+  navigate(url.pathname + url.search + url.hash);
 });
 
 // the arrow keys move through the results, Enter reads the one in focus
@@ -431,40 +466,74 @@ async function follow(job) {
   }
 }
 
-// the last five analyses opened in this browser
-const RECENT_KEY = "filing-recent";
-function recentList() {
-  try { const l = JSON.parse(localStorage.getItem(RECENT_KEY)); return Array.isArray(l) ? l : []; } catch { return []; }
+// what was opened in this browser: documents (filing-recent) and comparisons and questions (filing-recent-work)
+const RECENT_KEY = "filing-recent", WORK_KEY = "filing-recent-work", COMPARE_KEY = "filing-compare";
+function stored(key) {
+  try { const l = JSON.parse(localStorage.getItem(key)); return Array.isArray(l) ? l : []; } catch { return []; }
 }
+function store(key, list) {
+  try { localStorage.setItem(key, JSON.stringify(list)); } catch { /* private window: not remembered */ }
+}
+const recentList = () => stored(RECENT_KEY);
 function remember(a) {
-  const list = [{ id: a.id, title: a.title, subtitle: a.subtitle }, ...recentList().filter((r) => r.id !== a.id)].slice(0, 5);
-  try { localStorage.setItem(RECENT_KEY, JSON.stringify(list)); } catch { /* private window: not remembered */ }
+  store(RECENT_KEY, [{ id: a.id, title: a.title, subtitle: a.subtitle, t: Date.now() }, ...recentList().filter((r) => r.id !== a.id)].slice(0, 6));
 }
-function renderRecent() {
-  const list = recentList();
-  $("#recent").innerHTML = list.length ? `<h2>${esc(tr("recent"))}</h2><ul>` + list.map((a) =>
-    `<li><button type="button" data-open="${esc(a.id)}"><span>${esc(a.title)}</span><span class="what">${esc(a.subtitle)}</span></button></li>`).join("") + `</ul>` : "";
+// a comparison or a question: {kind: "compare"|"ask", title, sub, href}
+function rememberWork(w) {
+  store(WORK_KEY, [{ ...w, t: Date.now() }, ...stored(WORK_KEY).filter((r) => r.href !== w.href)].slice(0, 6));
 }
 
-// addresses: an analysis lives at /a/<id>, the home page at /
+// the companies of the comparison being built, so "+ Compare" anywhere adds to it
+const compareList = () => stored(COMPARE_KEY).filter((x) => typeof x === "string").slice(0, 8);
+function compareHref(token) {
+  const list = [...compareList().filter((x) => x.toUpperCase() !== String(token).toUpperCase()), String(token)].slice(-8);
+  return "/compare?c=" + list.map(encodeURIComponent).join(",");
+}
+
+function renderRecent() {
+  const docs = recentList(), work = stored(WORK_KEY);
+  const card = (attrs, kind, title, sub) => `<li><a class="rc" ${attrs}><span class="k">${esc(kind)}</span>` +
+    `<span class="t">${esc(title)}</span><span class="s">${esc(sub || "")}</span></a></li>`;
+  const items = [
+    ...work.map((w) => ({ t: w.t || 1, html: card(`href="${esc(w.href)}" data-link`, tr(w.kind === "ask" ? "kind_ask" : "kind_compare"), w.title, w.sub) })),
+    ...docs.map((a, i) => ({ t: a.t || -i, html: card(`href="/a/${esc(a.id)}" data-open="${esc(a.id)}"`, tr("kind_doc"), a.title, a.subtitle) })),
+  ];
+  // newest first
+  items.sort((x, y) => y.t - x.t);
+  $("#recent").innerHTML = items.length ? `<h2>${esc(tr("resume"))}</h2><ul>${items.slice(0, 9).map((x) => x.html).join("")}</ul>` : "";
+}
+
+// ---- addresses: / (home), /a/<id>[?p=N] (a document), /compare?…, /ask, /library
 const ID_PATH = /^\/a\/([0-9a-f]{16})\/?$/;
+const SCREENS = {};            // compare, ask and library register here: {show(params)}
 function goHome({ push = true } = {}) {
-  state.director?.stop();
-  openSheet(false);
   if (push && location.pathname !== "/") history.pushState(null, "", "/");
   show("home"); renderRecent();
 }
-async function route() {
-  const id = (location.pathname.match(ID_PATH) || [])[1];
-  if (!id) return goHome({ push: false });
-  if (id === state.analysis?.id && !$("#reader").hidden) return;     // an in-page link (#ctx-…) of the open analysis
-  try { await openAnalysis(id, { push: false }); } catch (err) { goHome({ push: false }); toast(err.message); }
+async function navigate(path, { push = true } = {}) {
+  const url = new URL(path, location.origin);
+  if (push && url.pathname + url.search !== location.pathname + location.search) history.pushState(null, "", url.pathname + url.search + url.hash);
+  const id = (url.pathname.match(ID_PATH) || [])[1];
+  const name = url.pathname.replace(/^\/|\/$/g, "");
+  if (id) {
+    const page = parseInt(url.searchParams.get("p"), 10) || 0;
+    if (id === state.analysis?.id && !$("#reader").hidden && !page) return;   // an in-page link (#ctx-…) of the open analysis
+    try { await openAnalysis(id, { push: false, page }); } catch (err) { goHome({ push: false }); toast(err.message); }
+  } else if (SCREENS[name]) {
+    show(name);
+    await SCREENS[name].show(url.searchParams);
+  } else {
+    goHome({ push: false });
+  }
 }
+const route = () => navigate(location.pathname + location.search, { push: false });
 window.addEventListener("popstate", route);
-$("#brand").addEventListener("click", (e) => {
-  if (e.metaKey || e.ctrlKey || e.shiftKey) return;
-  e.preventDefault();
-  goHome();
+
+// "/" puts the cursor in the search field of the screen in view
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey || e.target.closest("input, select, textarea, dialog, [contenteditable]")) return;
+  const f = document.querySelector(".screen:not([hidden]) [data-slash]");
+  if (f) { e.preventDefault(); f.focus(); f.select?.(); }
 });
 
 // ------------------------------------------------------------------ reader
@@ -598,12 +667,13 @@ $("#lang2").addEventListener("change", async () => {
   try { const { job } = await postJSON("/api/relang", { id: a.id, lang }); await follow(job); } catch (err) { loadingError(err); }
 });
 
-async function openAnalysis(id, { push = true } = {}) {
+async function openAnalysis(id, { push = true, page = 0 } = {}) {
   const a = await api("/api/doc/" + id);
   state.director?.dispose(); state.director = null;
   state.analysis = a; state.context = null;
   remember(a);
-  if (push && location.pathname !== `/a/${id}`) history.pushState({ id }, "", `/a/${id}`);
+  const path = `/a/${id}` + (page ? `?p=${page}` : "");
+  if (push && location.pathname + location.search !== path) history.pushState({ id }, "", path);
   show("reader");
   openSheet(false);
   $("#lang2").value = a.lang || "en";
@@ -617,11 +687,17 @@ async function openAnalysis(id, { push = true } = {}) {
   $("#dl-orig").hidden = !SEC_DOC.test(a.source || "");
   $("#dl-orig").dataset.orig = `/api/original?${new URLSearchParams({ url: a.source || "" })}`;
   loadContext(a);                                         // the user's context, if asked for earlier
-  if (narrow.matches) return showStatic(a);
+  if (narrow.matches) {
+    showStatic(a);
+    // a page cited elsewhere (a comparison): its table in view
+    if (page) requestAnimationFrame(() => $("#sx-tables").querySelector(`[data-page="${page}"]`)?.scrollIntoView({ block: "start" }));
+    return;
+  }
   await new Promise((res) => { iframe.onload = res; iframe.src = `/api/doc/${id}/view`; });
   if (state.analysis !== a) return;                    // another address was opened meanwhile
   state.director = new Director(a);
   state.director.restart();
+  if (page) { state.director.stop(); state.director.goPage(page); }     // a page cited elsewhere: the lens waits on it
 }
 
 // a window that crosses 960 px changes how the analysis is shown
@@ -771,6 +847,7 @@ class Director {
 
   relayout() {
     const W = stage.clientWidth, H = stage.clientHeight, dpr = devicePixelRatio || 1;
+    if (W < 40 || H < 40) return;          // the reader is hidden (another screen): nothing to draw, and no scale below zero
     for (const cv of [marksCv, liveCv]) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
     const pageW = Math.max(...[...this.doc.querySelectorAll(".sa-page")].map((p) => p.getBoundingClientRect().width), 600);
     this.scale = Math.min(1.15, (W - 24) / pageW);
@@ -1148,6 +1225,18 @@ function downloadReport(a, fmt = "report.pdf") {
 }
 
 // ------------------------------------------------------------------ start
+
+// ------------------------------------------------------------------ the other services
+
+// what compare.js, ask.js and library.js use of this page
+const ctx = {
+  $, esc, tr, api, postJSON, call, failure, sleep, toast, saveFile, navigate, show, state, refreshStatus, openSettings,
+  remember, rememberWork, stored, store, COMPARE_KEY, compareList, compareHref, reportLang: () => $("#opt-lang").value,
+  themeId, LANGS, NATIVE, reduced,
+};
+SCREENS.compare = initCompare(ctx);
+SCREENS.ask = initAsk(ctx);
+SCREENS.library = initLibrary(ctx);
 
 (async () => {
   await refreshStatus();

@@ -342,18 +342,20 @@ def _change(key: str, cur: Optional[float], prev: Optional[float]) -> tuple[Opti
     return d, _signed(d) + "x"
 
 
-def _cell(key: str, x: dict, cur: str) -> dict:
+def _cell(key: str, x: dict, cur: str, labels: dict) -> dict:
+    """pages: the positions of the pages in the document (for links); cites: the numbers printed on them ("F-7")."""
     ch, chd = _change(key, x["cur"], x["prev"])
     return {"value": x["cur"], "display": fmt(key, x["cur"], cur), "prev": x["prev"],
             "prev_display": fmt(key, x["prev"], cur) if x["prev"] is not None else "", "change": ch, "change_display": chd,
-            "pages": x["pages"]}
+            "pages": x["pages"], "cites": [str(labels.get(str(p)) or p) for p in x["pages"]]}
 
 
 def table(analyses: list[dict], keys: list[str]) -> dict:
     """The companies (in the order given) against the figures asked for (unknown keys and repeats dropped)."""
     keys = [k for k in dict.fromkeys(keys) if k in CATALOG]
-    comps, vals = [], []
+    comps, vals, labels = [], [], []
     for a in analyses:
+        labels.append({str(k): v for k, v in (a.get("page_labels") or {}).items()})
         fin = a.get("fin") or {}
         per = fin.get("periods") or {}
         flow = (per.get("flow") or fin.get("years") or [""])[0] or ""
@@ -367,7 +369,7 @@ def table(analyses: list[dict], keys: list[str]) -> dict:
     cells, best, worst = {}, {}, {}
     for k in keys:
         e = CATALOG[k]
-        row = [(_cell(k, v[k], c["currency"]) if k in v else None) for c, v in zip(comps, vals)]
+        row = [(_cell(k, v[k], c["currency"], lab) if k in v else None) for c, v, lab in zip(comps, vals, labels)]
         cells[k] = row
         have = [(i, r["value"]) for i, r in enumerate(row) if r]
         money = e["fmt"] in ("money", "ps", "shares")

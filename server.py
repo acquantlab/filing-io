@@ -183,6 +183,21 @@ def analysis_page(request: Request, aid: str):
     return _page(f"{a.get('title', '')} — filing.io" if a else "")
 
 
+@app.get("/compare", response_class=HTMLResponse)
+def compare_page():
+    return _page(f'{ui("Confronta", "Compare")} — filing.io')
+
+
+@app.get("/ask", response_class=HTMLResponse)
+def ask_page():
+    return _page(f'{ui("Chiedi", "Ask")} — filing.io')
+
+
+@app.get("/library", response_class=HTMLResponse)
+def library_page():
+    return _page(f'{ui("Archivio", "Library")} — filing.io')
+
+
 @app.get("/healthz")
 def healthz(nonce: str = ""):
     """The launcher checks it is talking to the filing.io it started, not to a program that took the port: only that

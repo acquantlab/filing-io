@@ -148,3 +148,15 @@ def test_every_figure_and_group_is_translated(lang):
         for g in compare.GROUPS:
             compare.group_label(g)
     assert not sorted(en for code, en in i18n.MISSING if code == lang)
+
+
+def test_cells_cite_the_page_as_printed_and_keep_its_position():
+    # the reader and the reports cite the number printed on the page ("F-2"); links go to the page's position (3)
+    a = {"id": "a" * 16, "title": "A", "page_labels": {"3": "F-2"},
+         "fin": {"currency": "USD", "metrics": {"revenue": {"cur": 100e6, "prev": 90e6, "page": 3}}, "derived": {}}}
+    b = {"id": "b" * 16, "title": "B", "fin": {"currency": "USD", "metrics": {"revenue": {"cur": 50e6, "prev": 40e6, "page": 7}}, "derived": {}}}
+    t = compare.table([a, b], ["revenue"])
+    assert t["cells"]["revenue"][0]["pages"] == [3] and t["cells"]["revenue"][0]["cites"] == ["F-2"]
+    assert t["cells"]["revenue"][1]["cites"] == ["7"]
+    from analyst import compare_export
+    assert "p. F-2" in compare_export.csv(t, "en").decode("utf-8-sig")

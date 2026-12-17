@@ -1,0 +1,21 @@
+"""The portal: every section has its own address, served as the one page, with the tabs that lead to each."""
+import re
+
+from app_client import client
+
+
+def test_portal_pages_are_served():
+    c = client()
+    for path in ("/compare", "/compare?c=AAPL,MSFT&m=revenue", "/ask", "/library", "/a/0123456789abcdef?p=3"):
+        r = c.get(path)
+        assert r.status_code == 200, path
+        assert '<nav class="tabs"' in r.text and 'src="/static/app.js' in r.text, path
+    tabs = re.findall(r'<a [^>]*data-nav="(\w+)"', c.get("/").text)
+    assert tabs == ["home", "compare", "ask", "library"]
+
+
+def test_home_has_no_footer_and_settings_hold_appearance():
+    page = client().get("/").text
+    assert 'class="foot"' not in page
+    settings = page[page.index('<dialog id="settings"'):]
+    assert 'id="opt-lang"' in settings and 'class="sel-theme"' in settings

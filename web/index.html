@@ -21,11 +21,24 @@
   <symbol id="i-ai" viewBox="0 0 16 16"><path d="M8 2.5l1.4 3.6 3.6 1.4-3.6 1.4L8 12.5 6.6 8.9 3 7.5l3.6-1.4z"/></symbol>
   <symbol id="i-more" viewBox="0 0 16 16"><circle cx="3.5" cy="8" r="1" fill="currentColor"/><circle cx="8" cy="8" r="1" fill="currentColor"/><circle cx="12.5" cy="8" r="1" fill="currentColor"/></symbol>
   <symbol id="i-chev" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4"/></symbol>
+  <symbol id="i-home" viewBox="0 0 16 16"><path d="M2.5 7.2 8 2.8l5.5 4.4V13a.5.5 0 0 1-.5.5H9.6V10H6.4v3.5H3a.5.5 0 0 1-.5-.5z"/></symbol>
+  <symbol id="i-compare" viewBox="0 0 16 16"><path d="M2.5 13.5h11M4 11V7M8 11V3.5M12 11V5.5"/></symbol>
+  <symbol id="i-lib" viewBox="0 0 16 16"><path d="M3 2.8h3.2v10.7H3zM7.6 2.8h3.2v10.7H7.6zM11.4 4.2l2.4-.6 1.6 9.6-2.4.4z" transform="translate(-.6 0)"/></symbol>
+  <symbol id="i-doc" viewBox="0 0 16 16"><path d="M4 1.8h5.2L12.5 5v9.2H4zM9 1.8V5.2h3.5M6 8h4.5M6 10.8h4.5"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 16 16"><path d="M3 8h9.5M8.5 4l4 4-4 4"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.8"/><path d="M2.4 8h11.2M8 2.2c1.7 1.6 2.5 3.6 2.5 5.8S9.7 12.2 8 13.8M8 2.2C6.3 3.8 5.5 5.8 5.5 8s.8 4.2 2.5 5.8"/></symbol>
   <symbol id="i-gear" viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.2"/><path d="M8 1.8v2M8 12.2v2M1.8 8h2M12.2 8h2M3.6 3.6l1.4 1.4M11 11l1.4 1.4M3.6 12.4 5 11M11 5l1.4-1.4"/></symbol>
 </svg>
 
 <header class="bar">
-  <a id="brand" class="brand" href="/"><img src="/static/icon.svg?v=__V__" alt=""><span class="word">filing.io</span><span class="byline">by AC Quant Lab</span></a>
+  <a id="brand" class="brand" href="/" data-link><img src="/static/icon.svg?v=__V__" alt=""><span class="word">filing.io</span><span class="byline">by AC Quant Lab</span></a>
+  <nav class="tabs" data-i18n-aria="nav_label" aria-label="Sections">
+    <a href="/" data-nav="home"><svg class="i" aria-hidden="true"><use href="#i-home"/></svg><span data-i18n="nav_home">Home</span></a>
+    <a href="/compare" data-nav="compare"><svg class="i" aria-hidden="true"><use href="#i-compare"/></svg><span data-i18n="nav_compare">Compare</span></a>
+    <a href="/ask" data-nav="ask"><svg class="i" aria-hidden="true"><use href="#i-ai"/></svg><span data-i18n="nav_ask">Ask</span></a>
+    <a href="/library" data-nav="library"><svg class="i" aria-hidden="true"><use href="#i-lib"/></svg><span data-i18n="nav_library">Library</span></a>
+  </nav>
   <div id="bar-reader" class="reading" hidden>
     <span id="r-counter" class="count" aria-live="off"></span>
     <span class="wrap">
@@ -36,31 +49,48 @@
   <div class="end">
     <button id="upd-chip" type="button" class="ai upd" hidden><span class="dot" aria-hidden="true"></span><span id="upd-text"></span></button>
     <button id="ai-state" type="button" class="ai" data-on="false" hidden><span class="dot" aria-hidden="true"></span><span id="ai-text"></span></button>
+    <label class="uilang"><svg class="i" aria-hidden="true"><use href="#i-globe"/></svg><span class="sr" data-i18n="ui_lang">Interface</span><select class="sel-ui"></select></label>
     <button id="open-settings" type="button" class="btn"><svg class="i" aria-hidden="true"><use href="#i-gear"/></svg><span data-i18n="settings">Settings</span></button>
   </div>
 </header>
 <div id="progress" class="progress" hidden><i id="progress-fill"></i></div>
 
-<!-- Home: choose the document to read -->
+<!-- Home: what to do today; read a document, or go to a service -->
 <section id="home" class="screen">
   <main id="main" class="empty">
+    <h1 class="hello" data-i18n="home_title">What do you want to do today?</h1>
     <p class="lead" data-i18n="lead">Reads a US company's filings figure by figure, and cites the page of every one.</p>
     <form id="search-form" class="field" role="search" autocomplete="off">
       <label for="q" class="sr" data-i18n="search_label">Company, ticker or a document's address</label>
       <svg class="mark" aria-hidden="true"><use href="#i-search"/></svg>
-      <input id="q" type="search" data-i18n-ph="search_ph" placeholder="Company, ticker or a document's address" autocomplete="off" spellcheck="false" autofocus aria-controls="results">
+      <input id="q" type="search" data-slash data-i18n-ph="search_ph" placeholder="Company, ticker or a document's address" autocomplete="off" spellcheck="false" autofocus aria-controls="results">
     </form>
     <p class="hint" data-i18n-html="hint"></p>
+    <div class="try">
+      <span data-i18n="try">Try</span>
+      <button type="button" class="chip" data-try="AAPL">AAPL</button>
+      <button type="button" class="chip" data-try="MSFT">MSFT</button>
+      <button type="button" class="chip" data-try="NVDA">NVDA</button>
+      <a class="chip" href="/compare?c=AAPL,MSFT&amp;g=profitability" data-link><svg class="i" aria-hidden="true"><use href="#i-compare"/></svg><span data-i18n="try_vs">Apple vs Microsoft</span></a>
+    </div>
     <input id="file" type="file" accept=".pdf,.htm,.html,.xhtml,.xml" hidden>
     <div id="results" aria-live="polite"></div>
-    <section id="recent" class="recent"></section>
+    <div id="home-more">
+      <nav class="services" data-i18n-aria="services" aria-label="Services">
+        <button type="button" class="svc" data-act="read"><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-doc"/></svg></span><b data-i18n="svc_read">Read</b><span data-i18n="svc_read_t">A filing, figure by figure, each one cited to its page.</span></button>
+        <a class="svc" href="/compare" data-link><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-compare"/></svg></span><b data-i18n="nav_compare">Compare</b><span data-i18n="svc_compare_t">2 to 8 companies, on the figures you choose.</span></a>
+        <a class="svc" href="/ask" data-link><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-ai"/></svg></span><b data-i18n="nav_ask">Ask</b><span data-i18n="svc_ask_t">A free question to your AI; every number checked.</span></a>
+        <a class="svc" href="/library" data-link><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-lib"/></svg></span><b data-i18n="nav_library">Library</b><span data-i18n="svc_library_t">Everything read and compared on this computer.</span></a>
+      </nav>
+      <section id="recent" class="resume"></section>
+    </div>
   </main>
-  <footer class="foot">
-    <label><span data-i18n="opt_lang">Report language</span> <select id="opt-lang" class="sel-lang"></select></label>
-    <label><span data-i18n="ui_lang">Interface</span> <select class="sel-ui"></select></label>
-    <label><span data-i18n="theme">Theme</span> <select class="sel-theme"></select></label>
-  </footer>
 </section>
+
+<!-- Compare, Ask, Library: drawn by compare.js, ask.js and library.js -->
+<section id="compare" class="screen page" hidden></section>
+<section id="ask" class="screen page" hidden></section>
+<section id="library" class="screen page" hidden></section>
 
 <div id="dropveil" class="dropveil" hidden><p data-i18n="drop_veil">Drop the file to read it</p></div>
 
@@ -156,6 +186,12 @@
 <dialog id="settings">
   <form id="set-form" novalidate>
     <h2 data-i18n="settings">Settings</h2>
+    <h3 data-i18n="set_look">Appearance</h3>
+    <label><span data-i18n="ui_lang">Interface</span><select class="sel-ui"></select></label>
+    <label><span data-i18n="opt_lang">Report language</span><select id="opt-lang" class="sel-lang"></select></label>
+    <p class="note" data-i18n="opt_lang_note"></p>
+    <label><span data-i18n="theme">Theme</span><select class="sel-theme"></select></label>
+    <hr>
     <h3 data-i18n="set_ai">AI for the context (optional)</h3>
     <p class="intro" data-i18n="set_ai_intro"></p>
     <label><span data-i18n="set_provider">AI</span><select id="set-provider"></select></label>
