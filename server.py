@@ -34,7 +34,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 
 import updater
-from analyst import ai, compare, compare_export, config, pdfreport, pipeline, pptx_report, settings, sources, themes, xlsx_export
+from analyst import ai, ask, compare, compare_export, config, pdfreport, pipeline, pptx_report, settings, sources, themes, xlsx_export
 from analyst.i18n import LANGS, NATIVE, accept_lang, set_ui, ui, ui_lang, using, using_ui
 
 log = logging.getLogger("filingio")
@@ -393,6 +393,8 @@ def _start(req: dict) -> str:
         try:
             if req["kind"] == "relang":
                 a = pipeline.relang(req["id"], req["lang"], USER, progress)
+            elif req["kind"] == "ask":
+                a = ask.run(req, USER, progress)
             elif req["kind"] == "context":
                 pipeline.add_context(req["id"], USER, req["notes"], req["web"], progress)
                 a = {"id": req["id"]}
@@ -657,18 +659,62 @@ COMPARE_EXPORTS = {
 
 
 @app.get("/api/compare/export")
-def compare_download(ids: str = "", m: str = "", fmt: str = "xlsx", lang: str = "en", theme: str = themes.DEFAULT):
-    """The comparison as a file: Excel, CSV, PDF or PowerPoint."""
+def compare_download(ids: str = "", m: str = "", fmt: str = "xlsx", lang: str = "", theme: str = themes.DEFAULT, ask: str = ""):
+    """The comparison as a file: Excel, CSV, PDF or PowerPoint; with the AI's answer when it answers a question."""
     if fmt not in COMPARE_EXPORTS:
         raise HTTPException(400, ui("formato non disponibile", "format not available"))
+    q = None
+    if ask:
+        q = _ask(ask)
+        ids, m, lang = ids or ",".join(q["ids"]), m or ",".join(q["metrics"]), lang or q.get("lang", "")
     ids_, keys = _compare_args([i for i in ids.split(",") if i], [k for k in m.split(",") if k])
     lang, theme = _lang(lang), theme if theme in themes.THEMES else themes.DEFAULT
     tbl = _compare_table(ids_, keys, lang)
-    data = (compare_export.xlsx(tbl, lang) if fmt == "xlsx" else compare_export.csv(tbl, lang) if fmt == "csv"
-            else compare_export.pdf(tbl, lang, theme) if fmt == "pdf" else compare_export.pptx(tbl, lang, theme))
+    data = (compare_export.xlsx(tbl, lang, q) if fmt == "xlsx" else compare_export.csv(tbl, lang) if fmt == "csv"
+            else compare_export.pdf(tbl, lang, theme, q) if fmt == "pdf" else compare_export.pptx(tbl, lang, theme, q))
     with using(lang):
         name = compare_export.filename(tbl, fmt, lang)
     return Response(data, media_type=COMPARE_EXPORTS[fmt], headers={"Content-Disposition": attachment(name, "comparison")})
+
+
+# ---------------------------------------------------------------- ask
+
+def _ask(aid: str) -> dict:
+    rec = ask.load(aid, USER)
+    if not rec:
+        raise HTTPException(404, ui("domanda non trovata", "question not found"))
+    return rec
+
+
+@app.post("/api/ask")
+async def ask_start(request: Request):
+    """A free question over several companies: a job that plans it, reads the companies and has the AI answer."""
+    if not ai.available():
+        raise HTTPException(409, ui("Nessuna AI collegata: scegline una nelle impostazioni.", "No AI connected: choose one in the settings."))
+    body = await json_body(request)
+    question = body.get("question")
+    if not isinstance(question, str) or not question.strip() or len(question) > ask.MAX_QUESTION:
+        raise HTTPException(400, ui("Scrivi una domanda di al massimo 1000 caratteri.", "Write a question of at most 1000 characters."))
+    ids = body.get("ids") or []
+    if not isinstance(ids, list) or len(ids) > 2 * MAX_COMPANIES:
+        raise _bad()
+    ids = list(dict.fromkeys(str(i) for i in ids))
+    if len(ids) > MAX_COMPANIES or not all(pipeline.ID.fullmatch(i) for i in ids):
+        raise _bad()
+    period = body.get("period") if body.get("period") in ("annual", "quarterly") else ""
+    return {"job": _start({"kind": "ask", "question": question.strip(), "ids": ids, "period": period, "lang": _lang(body.get("lang"))})}
+
+
+@app.get("/api/ask/{aid}")
+def ask_get(aid: str):
+    """A question asked before, with its answer and the comparison recomputed from the documents still kept."""
+    rec = _ask(aid)
+    analyses = [a for a in (pipeline.load(i) for i in rec["ids"]) if a]
+    if not analyses:
+        raise HTTPException(404, ui("analisi non trovata", "analysis not found"))
+    with using(_lang(rec.get("lang"))):
+        tbl = compare.table(analyses, rec["metrics"])
+    return {**{k: v for k, v in rec.items() if k != "owner"}, "table": tbl}
 
 
 IMG_TYPES = {b"\x89PNG": "image/png", b"\xff\xd8\xff": "image/jpeg", b"GIF8": "image/gif"}
