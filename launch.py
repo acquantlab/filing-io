@@ -1,7 +1,7 @@
 """Starts filing.io on this computer and opens it in the browser. The app icon the installer makes runs this.
 
 Opened again while it runs, it only opens the browser. It quits when its last page is closed (a few seconds later,
-once nothing is being read), when the page asks (Settings, Quit), or when no page has been heard from for a while
+once nothing is being read), when it is asked to (the installer, Update now), or when no page has been heard from for a while
 (config.IDLE_MINUTES: a browser that closed without a word). It writes its log to
 ~/.filing-io/filing-io.log: with no terminal (the icon, pythonw on Windows) there is nowhere else to write.
 
@@ -158,7 +158,7 @@ def main() -> None:
         while not srv.should_exit:
             time.sleep(2)
             if server.QUIT.is_set():
-                log.info("quit from the page")
+                log.info("asked to quit")
                 break
             if server.should_quit() and server.running() == 0:
                 log.info("no page open: quitting")

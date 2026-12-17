@@ -45,7 +45,7 @@ TOKEN_COOKIE = "filingio"
 TOKEN = secrets.token_urlsafe(32)  # launch.py puts its own here, and in ~/.filing-io/token for the installer
 MAX_JSON = 64_000
 USER = "local"                     # one user: the owner of the computer
-QUIT = threading.Event()           # set by the page's Quit; launch.py then stops the server
+QUIT = threading.Event()           # set through /api/quit (the installer, Update now); launch.py then stops the server
 RESTART = threading.Event()        # set by Update now: launch.py installs the new version as it quits, then reopens
 last_seen = time.monotonic()       # the last request of a page (each asks every minute while it is open)
 # the pages open now, each with an id of its own: launch.py quits a few seconds after the last one is closed

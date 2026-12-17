@@ -114,7 +114,7 @@ async function refreshStatus() {
 // the open page tells the app it is there, every minute and with an id of its own, and says goodbye when it is
 // closed: the app quits a few seconds after its last page is closed (a reload pings again in time)
 const PAGE_ID = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
-let pageClosed = false;            // after Quit or Update now: this page no longer counts, even once filing.io reopens
+let pageClosed = false;            // after Update now: this page no longer counts, even once filing.io reopens
 function ping() {
   if (pageClosed) return;
   fetch(`/api/ping?page=${PAGE_ID}`).then((r) => (r.ok ? r.json() : null))
@@ -255,12 +255,6 @@ $("#upd-install").addEventListener("click", async () => {
   pageClosed = true;
   setBox.close();
   document.body.innerHTML = `<p class="closed">${esc(tr("upd_installing"))}</p>`;
-});
-$("#set-quit").addEventListener("click", async () => {
-  try { await postJSON("/api/quit", {}); } catch { /* already closed */ }
-  pageClosed = true;
-  setBox.close();
-  document.body.innerHTML = `<p class="closed">${esc(tr("quit_done"))}</p>`;
 });
 
 // ------------------------------------------------------------------ home

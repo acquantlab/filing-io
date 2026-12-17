@@ -200,3 +200,18 @@ def test_the_update_buttons_only_from_the_page(installed):
         assert c.post("/api/update/check", json={}).status_code in (401, 403)
         assert c.get("/api/update").status_code in (401, 403)
     assert not server.QUIT.is_set() and not server.RESTART.is_set()
+
+
+def test_settings_have_no_quit_button():
+    """filing.io closes with its page: Settings has no Quit button, in any language; the installer and Update now
+    still ask the app to quit through /api/quit."""
+    root = server.ROOT / "web"
+    assert 'id="set-quit"' not in (root / "index.html").read_text(encoding="utf-8")
+    js = (root / "i18n.js").read_text(encoding="utf-8")
+    assert "set_quit" not in js and "quit_done" not in js
+    assert "set-quit" not in (root / "app.js").read_text(encoding="utf-8")
+    server.QUIT.clear()
+    try:
+        assert page().post("/api/quit", json={}).status_code == 200 and server.QUIT.is_set()
+    finally:
+        server.QUIT.clear()

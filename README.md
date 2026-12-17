@@ -36,8 +36,7 @@ The installer opens filing.io when it finishes. After that, open it like any oth
 - **Linux:** the applications menu
 
 It opens in your browser at `http://127.0.0.1:8765`, an address only your computer can reach. When you close its page,
-it closes itself a few seconds later (after it finishes a document it is still reading). You can also close it from
-Settings → Quit.
+it closes itself a few seconds later (after it finishes a document it is still reading): there is nothing else to quit.
 
 **What you need first:** nothing. The installer gets its own Python with [uv](https://github.com/astral-sh/uv), and it
 checks uv's download against its SHA-256.
