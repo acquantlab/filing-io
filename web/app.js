@@ -1231,7 +1231,7 @@ function downloadReport(a, fmt = "report.pdf") {
 // what compare.js, ask.js and library.js use of this page
 const ctx = {
   $, esc, tr, api, postJSON, call, failure, sleep, toast, saveFile, navigate, show, state, refreshStatus, openSettings,
-  remember, rememberWork, stored, store, COMPARE_KEY, compareList, compareHref, reportLang: () => $("#opt-lang").value,
+  remember, rememberWork, stored, store, RECENT_KEY, WORK_KEY, COMPARE_KEY, compareList, compareHref, reportLang: () => $("#opt-lang").value,
   themeId, LANGS, NATIVE, reduced,
 };
 SCREENS.compare = initCompare(ctx);
