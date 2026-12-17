@@ -499,6 +499,22 @@ def job(jid: str):
     return {k: j[k] for k in ("id", "status", "step", "progress", "error", "analysis_id")}
 
 
+# ---------------------------------------------------------------- the library
+
+@app.get("/api/library")
+def library():
+    """The documents read on this computer: the public ones and the user's own."""
+    return {"items": pipeline.library(USER)}
+
+
+@app.post("/api/library/remove")
+async def library_remove(request: Request):
+    body = await json_body(request)
+    if not pipeline.remove(str(body.get("id", "")), USER):
+        raise HTTPException(404, ui("analisi non trovata", "analysis not found"))
+    return {"ok": True}
+
+
 # ---------------------------------------------------------------- analyses
 
 def _analysis(aid: str) -> dict:

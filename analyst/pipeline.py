@@ -600,13 +600,14 @@ def _stamp(a: dict, private: bool, user: str) -> dict:
 
 
 def sweep() -> None:
-    """Deletes private analyses and uploaded files not opened for KEEP_PRIVATE_DAYS, and contexts as old."""
+    """Deletes private analyses, uploaded files and questions to the AI not opened for KEEP_PRIVATE_DAYS, and
+    contexts as old."""
     limit = time.time() - config.KEEP_PRIVATE_DAYS * DAY
     if not DOCS.exists():
         return
     for d in DOCS.iterdir():
         try:
-            if d.name == "uploads":
+            if d.name in NOT_ANALYSES:
                 for f in d.iterdir():                                   # files and any half-written .tmp
                     if f.stat().st_mtime < limit:
                         f.unlink()
@@ -621,6 +622,45 @@ def sweep() -> None:
                     f.unlink()
         except OSError:
             pass
+
+
+# ---------------------------------------------------------------- the library
+
+NOT_ANALYSES = ("uploads", "asks")          # folders of DOCS that hold files, not analyses
+
+
+def library(user: str) -> list[dict]:
+    """The documents read on this computer, newest first: the public ones (SEC filings) and this user's own."""
+    out = []
+    if not DOCS.exists():
+        return out
+    me = owner_tag(user)
+    for d in DOCS.iterdir():
+        if d.name in NOT_ANALYSES or not ID.fullmatch(d.name):
+            continue
+        a = load(d.name)
+        if not a or (a.get("private") and a.get("owner") != me):
+            continue
+        try:
+            read = (d / "analysis.json").stat().st_mtime
+        except OSError:
+            continue
+        out.append({"id": a["id"], "title": a.get("title") or "", "subtitle": a.get("subtitle") or "", "kind": a.get("kind") or "",
+                    "lang": a.get("lang") or "", "private": bool(a.get("private")), "read": read,
+                    "comparable": bool((a.get("fin") or {}).get("metrics"))})
+    out.sort(key=lambda i: -i["read"])
+    for i in out:
+        i["read"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(i["read"]))
+    return out
+
+
+def remove(aid: str, user: str) -> bool:
+    """Deletes a document from this computer (a SEC filing can be read again); a private one only for its owner."""
+    a = load(aid)
+    if not a or (a.get("private") and a.get("owner") != owner_tag(user)):
+        return False
+    shutil.rmtree(DOCS / aid, ignore_errors=True)
+    return True
 
 
 def touch(aid: str) -> None:
