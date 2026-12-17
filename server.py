@@ -34,8 +34,8 @@ from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 
 import updater
-from analyst import ai, config, pdfreport, pipeline, pptx_report, settings, sources, themes, xlsx_export
-from analyst.i18n import LANGS, NATIVE, accept_lang, set_ui, ui, ui_lang, using_ui
+from analyst import ai, compare, compare_export, config, pdfreport, pipeline, pptx_report, settings, sources, themes, xlsx_export
+from analyst.i18n import LANGS, NATIVE, accept_lang, set_ui, ui, ui_lang, using, using_ui
 
 log = logging.getLogger("filingio")
 ROOT = Path(__file__).resolve().parent
@@ -599,6 +599,76 @@ def export(aid: str, what: str, theme: str = themes.DEFAULT):
     ext = what.rsplit(".", 1)[1]
     return Response(data, media_type=media,
                     headers={"Content-Disposition": attachment(f'{name}-{suffix}-{a.get("lang", "en")}.{ext}', suffix)})
+
+
+# ---------------------------------------------------------------- compare
+
+MAX_COMPANIES, MAX_FIGURES = 8, 20
+
+
+@app.get("/api/compare/catalog")
+def compare_catalog():
+    """Every figure that can be compared, and the groups of figures, named in the interface language."""
+    with using(ui_lang()):
+        return {"metrics": [{"key": k, "label": compare.label(k)} for k in compare.CATALOG],
+                "groups": [{"id": g, "label": compare.group_label(g), "keys": list(keys)} for g, keys in compare.GROUPS.items()]}
+
+
+@app.get("/api/compare/match")
+def compare_match(q: str = ""):
+    """The figures named in what the user typed, a few more that start the same way, and whether it reads as a question."""
+    q = q[:300]
+    with using(ui_lang()):
+        return {"keys": compare.match(q), "suggest": [{"key": k, "label": compare.label(k)} for k in compare.suggest(q)],
+                "question": compare.is_question(q)}
+
+
+def _compare_args(ids, keys) -> tuple[list[str], list[str]]:
+    if not isinstance(ids, list) or not isinstance(keys, list) or len(ids) > 2 * MAX_COMPANIES or len(keys) > MAX_FIGURES:
+        raise _bad()
+    ids = list(dict.fromkeys(str(i) for i in ids))
+    keys = list(dict.fromkeys(str(k) for k in keys))
+    if not 1 <= len(ids) <= MAX_COMPANIES or not all(pipeline.ID.fullmatch(i) for i in ids):
+        raise _bad()
+    if not 1 <= len(keys) <= MAX_FIGURES or not all(k in compare.CATALOG for k in keys):
+        raise _bad()
+    return ids, keys
+
+
+def _compare_table(ids: list[str], keys: list[str], lang: str) -> dict:
+    analyses = [_analysis(i) for i in ids]
+    with using(lang):
+        return compare.table(analyses, keys)
+
+
+@app.post("/api/compare/table")
+async def compare_table(request: Request):
+    body = await json_body(request)
+    ids, keys = _compare_args(body.get("ids"), body.get("metrics"))
+    return _compare_table(ids, keys, _lang(body.get("lang")))
+
+
+COMPARE_EXPORTS = {
+    "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "csv": "text/csv; charset=utf-8",
+    "pdf": "application/pdf",
+    "pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+}
+
+
+@app.get("/api/compare/export")
+def compare_download(ids: str = "", m: str = "", fmt: str = "xlsx", lang: str = "en", theme: str = themes.DEFAULT):
+    """The comparison as a file: Excel, CSV, PDF or PowerPoint."""
+    if fmt not in COMPARE_EXPORTS:
+        raise HTTPException(400, ui("formato non disponibile", "format not available"))
+    ids_, keys = _compare_args([i for i in ids.split(",") if i], [k for k in m.split(",") if k])
+    lang, theme = _lang(lang), theme if theme in themes.THEMES else themes.DEFAULT
+    tbl = _compare_table(ids_, keys, lang)
+    data = (compare_export.xlsx(tbl, lang) if fmt == "xlsx" else compare_export.csv(tbl, lang) if fmt == "csv"
+            else compare_export.pdf(tbl, lang, theme) if fmt == "pdf" else compare_export.pptx(tbl, lang, theme))
+    with using(lang):
+        name = compare_export.filename(tbl, fmt, lang)
+    return Response(data, media_type=COMPARE_EXPORTS[fmt], headers={"Content-Disposition": attachment(name, "comparison")})
 
 
 IMG_TYPES = {b"\x89PNG": "image/png", b"\xff\xd8\xff": "image/jpeg", b"GIF8": "image/gif"}

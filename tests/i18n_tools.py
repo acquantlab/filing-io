@@ -69,6 +69,16 @@ def _exercise(lang: str) -> None:
         pdfreport.build(a)
         pptx_report.build(a)
         xlsx_export.build(a)
+    # a comparison of two of them, with every figure, downloaded in every format, with and without an AI answer
+    from analyst import compare, compare_export
+    with using(lang):
+        tbl = compare.table(analyses[:2], list(compare.CATALOG))
+    ask = {"question": "Who earns more?", "answer": "The first.", "points": [{"text": "Revenue is higher."}], "by": "AI"}
+    for q in (None, ask):
+        compare_export.xlsx(tbl, lang, q)
+        compare_export.pdf(tbl, lang, "light", q)
+        compare_export.pptx(tbl, lang, "light", q)
+    compare_export.csv(tbl, lang)
     # every metric label, every check and message reachable only with other data
     with using(lang):
         for k in F.METRICS:
