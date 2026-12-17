@@ -193,8 +193,11 @@ export function initAsk(ctx) {
       await titles();
       drawWith();
       qEl.value = q; drawCount();
-      // from Compare's "Ask the AI": the question is asked straight away
-      if (q && aiOn()) { history.replaceState(null, "", "/ask"); ask(q); } else qEl.focus();
+      // from Compare's "Ask the AI" the question is asked straight away; from an address alone (a link, a reload) it
+      // waits for a click, so no page can spend the user's AI by linking here
+      const now = q && aiOn() && ctx.state.askNow === q;
+      ctx.state.askNow = null;
+      if (now) { history.replaceState(null, "", "/ask"); ask(q); } else qEl.focus();
     },
   };
 }

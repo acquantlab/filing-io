@@ -157,6 +157,7 @@ export function initCompare(ctx) {
     const q = new URLSearchParams({ q: qEl.value.trim() });
     if (ids.length) q.set("ids", ids.join(","));
     if (S.period === "quarterly") q.set("p", "quarterly");
+    ctx.state.askNow = q.get("q");     // asked from here, so Ask asks it at once (a link alone never spends the AI)
     ctx.navigate("/ask?" + q);
   }
   $("#cmp-ask").addEventListener("click", askAI);
