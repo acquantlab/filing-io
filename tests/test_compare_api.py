@@ -39,6 +39,14 @@ def test_catalog_and_match_answer_in_the_interface_language():
     assert c.get("/api/compare/match", params={"q": "Chi ha più debito?"}).json()["question"] is True
 
 
+def test_catalog_groups_hold_figure_keys():
+    # a group's keys go straight into /api/compare/table: they must be keys of the catalog, in the group's order
+    cat = page().get("/api/compare/catalog").json()
+    for g in cat["groups"]:
+        assert g["keys"] == list(compare.GROUPS[g["id"]][2])
+        assert all(k in compare.CATALOG for k in g["keys"])
+
+
 def test_table_of_two_documents(two):
     a, b = two
     r = page().post("/api/compare/table", json={"ids": [a["id"], b["id"], a["id"]], "metrics": ["revenue", "net_margin"], "lang": "it"})

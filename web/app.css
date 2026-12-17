@@ -92,7 +92,7 @@ select { border: 1px solid var(--line); border-radius: 8px; background: var(--gr
 .chip:hover { border-color: var(--blue); background: var(--tint); }
 .chip svg.i { width: 14px; height: 14px; color: var(--blue); }
 .services { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s3); margin-top: var(--s7); }
-.svc { display: grid; grid-template-columns: 40px 1fr; grid-template-rows: auto auto; column-gap: var(--s3); align-items: start; padding: var(--s4);
+.svc { display: grid; grid-template-columns: 40px 1fr; grid-template-rows: auto auto; column-gap: var(--s3); align-items: start; align-content: start; padding: var(--s4);
   border: 1px solid var(--line); border-radius: 14px; background: var(--ground); color: var(--ink); text-align: left; text-decoration: none;
   transition: transform .18s var(--ease), box-shadow .18s var(--ease), border-color .18s; }
 .svc:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--blue) 40%, var(--line)); box-shadow: var(--shadow); }
@@ -172,6 +172,11 @@ select { border: 1px solid var(--line); border-radius: 8px; background: var(--gr
 .pill { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 45; transition: left .38s cubic-bezier(.3, 0, .2, 1); display: flex; align-items: center; gap: 2px;
   padding: 6px; border-radius: 999px; background: var(--pane); box-shadow: 0 0 0 1px var(--line), var(--shadow); }
 #reader:has(.sheet.open) .pill { left: calc((100% - min(580px, 100vw - 40px)) / 2); }
+/* with the statements open on a window under 1280 px, the pill keeps its icons only, so it fits beside them */
+@media (min-width: 960px) and (max-width: 1279.98px) {
+  #reader:has(.sheet.open) .pill .b > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  #reader:has(.sheet.open) .pill .b:not(.play) { padding: 0 11px; }
+}
 .pill .b { height: 38px; display: inline-flex; align-items: center; gap: 8px; padding: 0 14px; border: 0; border-radius: 999px; background: none; white-space: nowrap; }
 .pill .b:hover, .pill .b[aria-expanded="true"] { background: var(--wash); }
 .pill .b .chev { width: 12px; height: 12px; margin-left: -2px; }

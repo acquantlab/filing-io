@@ -13,7 +13,7 @@ material.json keeps the text of every page and the figures read, for the AI.
 
 Addresses: a filing from SEC EDGAR has one analysis per language, shared by everyone (public data). A file a user
 uploads or an address they paste gets an id only that user's request produces (a keyed hash), so it opens only by
-the link they have; such analyses are deleted 7 days after they were last opened.
+the link they have; such analyses are deleted KEEP_PRIVATE_DAYS (30) days after they were last opened.
 
 The AI context is personal: it is kept per user next to the analysis (ctx/), never in the shared analysis.
 """
@@ -664,7 +664,7 @@ def remove(aid: str, user: str) -> bool:
 
 
 def touch(aid: str) -> None:
-    """A private analysis opened: its 7 days start again."""
+    """A private analysis opened: its KEEP_PRIVATE_DAYS start again."""
     try:
         os.utime(DOCS / aid / "analysis.json")
     except OSError:

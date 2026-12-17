@@ -628,7 +628,7 @@ def compare_catalog():
     """Every figure that can be compared, and the groups of figures, named in the interface language."""
     with using(ui_lang()):
         return {"metrics": [{"key": k, "label": compare.label(k)} for k in compare.CATALOG],
-                "groups": [{"id": g, "label": compare.group_label(g), "keys": list(keys)} for g, keys in compare.GROUPS.items()]}
+                "groups": [{"id": g, "label": compare.group_label(g), "keys": list(keys)} for g, (_, _, keys) in compare.GROUPS.items()]}
 
 
 @app.get("/api/compare/match")
