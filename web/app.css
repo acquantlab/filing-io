@@ -265,9 +265,21 @@ select { border: 1px solid var(--line); border-radius: 8px; background: var(--gr
 .card .again { margin-top: 12px; }
 
 /* ---------- dialogs ---------- */
-dialog { width: min(480px, 100vw - 40px); max-height: 92vh; overflow-y: auto; border: 0; border-radius: 16px; padding: 24px 26px 20px; background: var(--pane);
+/* the padding sits on the form inside, so a click on the dialog element itself is a click on the empty space around it */
+dialog { width: min(480px, 100vw - 40px); max-height: 92vh; overflow-y: auto; border: 0; border-radius: 16px; padding: 0; background: var(--pane);
   color: var(--ink); box-shadow: 0 0 0 1px var(--line), var(--shadow); }
+dialog > form { padding: 24px 26px 20px; }
 dialog::backdrop { background: var(--scrim); }
+/* Settings: a panel on the right, as tall as the window, like the statements beside a document. Its arrow sits at the
+   top, level with the bar; a click on the page beside it, Esc or the browser's Back close it too */
+dialog.side { margin: 0 0 0 auto; width: min(460px, 100vw); max-width: 100vw; height: 100dvh; max-height: 100dvh; border-radius: 0; overflow: hidden;
+  box-shadow: 0 0 0 1px var(--line), -20px 0 60px rgba(10, 11, 13, .14); }
+dialog.side[open] { animation: from-right .26s var(--ease); }
+@keyframes from-right { from { transform: translateX(100%); } }
+dialog.side > form { display: flex; flex-direction: column; height: 100%; padding: 0; }
+.dlg-head { flex: none; display: flex; align-items: center; gap: var(--s2); height: 60px; padding: 0 var(--s5) 0 var(--s3); border-bottom: 1px solid var(--line); }
+.dlg-head h2 { margin: 0; font-size: var(--t-l); font-weight: 600; letter-spacing: -.01em; }
+.dlg-body { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: var(--s5) 28px var(--s7); }
 dialog h2 { margin: 0 0 10px; font-size: var(--t-l); font-weight: 560; }
 dialog label { display: block; margin-bottom: 14px; font-size: var(--t-s); color: var(--mute); }
 dialog input:not([type=checkbox]), dialog textarea { display: block; width: 100%; margin-top: 5px; border: 1px solid var(--line); border-radius: 9px; background: var(--ground);

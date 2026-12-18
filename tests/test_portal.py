@@ -19,3 +19,11 @@ def test_home_has_no_footer_and_settings_hold_appearance():
     assert 'class="foot"' not in page
     settings = page[page.index('<dialog id="settings"'):]
     assert 'id="opt-lang"' in settings and 'class="sel-theme"' in settings
+
+
+def test_settings_close_sits_in_the_header_above_every_section():
+    page = client().get("/").text
+    settings = page[page.index('<dialog id="settings"'):page.index("</dialog>", page.index('<dialog id="settings"'))]
+    head = settings[:settings.index('data-i18n="set_look"')]
+    assert 'id="set-close"' in head                    # reachable without scrolling to the end
+    assert settings.count('id="set-close"') == 1

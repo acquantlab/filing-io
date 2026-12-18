@@ -25,6 +25,7 @@ function applyUI() {
   for (const el of document.querySelectorAll("[data-i18n-html]")) el.innerHTML = tr(el.dataset.i18nHtml);
   for (const el of document.querySelectorAll("[data-i18n-ph]")) el.placeholder = tr(el.dataset.i18nPh);
   for (const el of document.querySelectorAll("[data-i18n-aria]")) el.setAttribute("aria-label", tr(el.dataset.i18nAria));
+  for (const el of document.querySelectorAll("[data-i18n-title]")) el.title = tr(el.dataset.i18nTitle);
   for (const b of document.querySelectorAll(".pill .b[aria-controls]")) b.setAttribute("aria-label", b.textContent.trim());
   const langs = LANGS.map((c) => `<option value="${c}">${NATIVE[c]}</option>`).join("");
   const themes = Object.entries(THEMES).map(([id, th]) => `<option value="${id}">${th.name[UI_LANG] || th.name.en}</option>`).join("");
@@ -239,6 +240,14 @@ async function saveSettings(extra = {}) {
 $("#open-settings").addEventListener("click", openSettings);
 $("#ai-state").addEventListener("click", openSettings);
 $("#set-close").addEventListener("click", () => setBox.close());
+
+// any dialog closes from the empty space around it: a press and a release both on the backdrop (the dialog element
+// itself, outside its content), so a text selection dragged past the edge of a field never closes it
+for (const d of document.querySelectorAll("dialog")) {
+  let downOut = false;
+  d.addEventListener("pointerdown", (e) => { downOut = e.target === d; });
+  d.addEventListener("click", (e) => { if (downOut && e.target === d) d.close(); downOut = false; });
+}
 $("#set-provider").addEventListener("change", () => { setMessage(""); renderProvider(); });
 $("#set-form").addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -527,7 +536,8 @@ async function navigate(path, { push = true } = {}) {
   }
 }
 const route = () => navigate(location.pathname + location.search, { push: false });
-window.addEventListener("popstate", route);
+// the browser's Back leaves no dialog open over the screen it goes to
+window.addEventListener("popstate", () => { for (const d of document.querySelectorAll("dialog[open]")) d.close(); route(); });
 
 // "/" puts the cursor in the search field of the screen in view
 document.addEventListener("keydown", (e) => {

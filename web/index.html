@@ -28,6 +28,8 @@
   <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></symbol>
   <symbol id="i-arrow" viewBox="0 0 16 16"><path d="M3 8h9.5M8.5 4l4 4-4 4"/></symbol>
   <symbol id="i-globe" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.8"/><path d="M2.4 8h11.2M8 2.2c1.7 1.6 2.5 3.6 2.5 5.8S9.7 12.2 8 13.8M8 2.2C6.3 3.8 5.5 5.8 5.5 8s.8 4.2 2.5 5.8"/></symbol>
+  <symbol id="i-back" viewBox="0 0 16 16"><path d="M13 8H3.5M7.5 4l-4 4 4 4"/></symbol>
+  <symbol id="i-info" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.8"/><path d="M8 7.2v3.6M8 5.2v.1"/></symbol>
   <symbol id="i-gear" viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.2"/><path d="M8 1.8v2M8 12.2v2M1.8 8h2M12.2 8h2M3.6 3.6l1.4 1.4M11 11l1.4 1.4M3.6 12.4 5 11M11 5l1.4-1.4"/></symbol>
 </svg>
 
@@ -183,9 +185,13 @@
 </dialog>
 
 <!-- Settings: the AI the user brings, the contact SEC asks for, updates. Keys go to the server on this computer only -->
-<dialog id="settings">
+<dialog id="settings" class="side" aria-labelledby="set-title">
   <form id="set-form" novalidate>
-    <h2 data-i18n="settings">Settings</h2>
+    <header class="dlg-head">
+      <button id="set-close" type="button" class="icon" data-i18n-aria="close" aria-label="Close" data-i18n-title="close" title="Close"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg></button>
+      <h2 id="set-title" data-i18n="settings">Settings</h2>
+    </header>
+    <div class="dlg-body">
     <h3 data-i18n="set_look">Appearance</h3>
     <label><span data-i18n="ui_lang">Interface</span><select class="sel-ui"></select></label>
     <label><span data-i18n="opt_lang">Report language</span><select id="opt-lang" class="sel-lang"></select></label>
@@ -218,9 +224,6 @@
       <button id="upd-check" type="button" class="btn" data-i18n="upd_check" hidden>Check for updates</button>
       <button id="upd-install" type="button" class="btn pri" data-i18n="upd_install" hidden>Update now</button>
     </div>
-    <hr>
-    <div class="row end">
-      <button id="set-close" type="button" class="btn" data-i18n="close">Close</button>
     </div>
   </form>
 </dialog>
