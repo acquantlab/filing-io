@@ -13,31 +13,35 @@ export function initCompare(ctx) {
   root.innerHTML = `
   <div class="svc-page">
     <header class="pg-head"><h1>${esc(tr("nav_compare"))}</h1><p>${esc(tr("cmp_sub"))}</p></header>
-    <section class="panel">
-      <div class="panel-row">
+    <section class="panel builder">
+      <div class="bline">
         <h2 class="lbl">${esc(tr("cmp_companies"))}</h2>
+        <div class="bcell">
+          <div class="cchips" id="cmp-chips"></div>
+          <div class="adder" id="cmp-adder" hidden>
+            <div class="adder-field"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg>
+              <input id="cmp-find" type="search" autocomplete="off" spellcheck="false" placeholder="${esc(tr("cmp_add_ph"))}" aria-label="${esc(tr("cmp_add"))}"></div>
+            <div class="adder-cols"><ul id="cmp-found" class="picks"></ul>
+              <div><h3 class="lbl">${esc(tr("cmp_from_lib"))}</h3><ul id="cmp-lib" class="picks"></ul></div></div>
+          </div>
+        </div>
         <div class="seg" role="group" aria-label="${esc(tr("cmp_period"))}">
           <button type="button" data-period="annual" aria-pressed="true">${esc(tr("cmp_annual"))}</button>
           <button type="button" data-period="quarterly" aria-pressed="false">${esc(tr("cmp_quarterly"))}</button>
         </div>
       </div>
-      <div class="cchips" id="cmp-chips"></div>
-      <div class="adder" id="cmp-adder" hidden>
-        <div class="adder-field"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg>
-          <input id="cmp-find" type="search" autocomplete="off" spellcheck="false" placeholder="${esc(tr("cmp_add_ph"))}" aria-label="${esc(tr("cmp_add"))}"></div>
-        <div class="adder-cols"><ul id="cmp-found" class="picks"></ul>
-          <div><h3 class="lbl">${esc(tr("cmp_from_lib"))}</h3><ul id="cmp-lib" class="picks"></ul></div></div>
+      <div class="bline">
+        <h2 class="lbl">${esc(tr("cmp_figures"))}</h2>
+        <div class="bcell wide">
+          <div class="qfield"><svg class="i mark" aria-hidden="true"><use href="#i-search"/></svg>
+            <input id="cmp-q" type="search" data-slash autocomplete="off" spellcheck="false" placeholder="${esc(tr("cmp_q_ph"))}" aria-label="${esc(tr("cmp_figures"))}" aria-controls="cmp-sugg">
+            <button id="cmp-ask" type="button" class="btn pri" hidden><svg class="i" aria-hidden="true"><use href="#i-ai"/></svg><span>${esc(tr("cmp_ask_ai"))}</span></button>
+          </div>
+          <div id="cmp-sugg" class="sugg" hidden></div>
+          <div class="groups" id="cmp-groups"></div>
+          <div class="fchips" id="cmp-keys"></div>
+        </div>
       </div>
-    </section>
-    <section class="panel">
-      <h2 class="lbl">${esc(tr("cmp_figures"))}</h2>
-      <div class="qfield"><svg class="i mark" aria-hidden="true"><use href="#i-search"/></svg>
-        <input id="cmp-q" type="search" data-slash autocomplete="off" spellcheck="false" placeholder="${esc(tr("cmp_q_ph"))}" aria-label="${esc(tr("cmp_figures"))}" aria-controls="cmp-sugg">
-        <button id="cmp-ask" type="button" class="btn pri" hidden><svg class="i" aria-hidden="true"><use href="#i-ai"/></svg><span>${esc(tr("cmp_ask_ai"))}</span></button>
-      </div>
-      <div id="cmp-sugg" class="sugg" hidden></div>
-      <div class="groups" id="cmp-groups"></div>
-      <div class="fchips" id="cmp-keys"></div>
     </section>
     <section id="cmp-result" class="result" aria-live="polite"></section>
   </div>`;
@@ -63,7 +67,7 @@ export function initCompare(ctx) {
   }
   function drawChips() {
     chipsEl.innerHTML = S.companies.map(chipHTML).join("") +
-      (S.companies.length < MAX ? `<button type="button" class="chip add" id="cmp-add" aria-expanded="${!$("#cmp-adder").hidden}">` +
+      (S.companies.length < MAX ? `<button type="button" class="addc" id="cmp-add" aria-expanded="${!$("#cmp-adder").hidden}">` +
         `<svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>${esc(tr("cmp_add"))}</button>` : `<span class="note">${esc(tr("cmp_max"))}</span>`);
   }
 
@@ -273,10 +277,9 @@ export function initCompare(ctx) {
   }
 
   function empty(key, sets) {
-    resEl.innerHTML = `<div class="empty-state"><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-compare"/></svg></span>` +
-      `<p>${esc(tr(key))}</p>` + (sets ? `<div class="try">${esc(tr("try"))} ` + [["AAPL,MSFT,GOOGL", "Apple · Microsoft · Alphabet"],
-        ["F,GM", "Ford · GM"], ["NVDA,AMD,INTC", "NVIDIA · AMD · Intel"]].map(([r, l]) =>
-        `<button type="button" class="chip" data-try-set="${r}">${esc(l)}</button>`).join("") + `</div>` : "") + `</div>`;
+    resEl.innerHTML = `<div class="empty-state"><p>${esc(tr(key))}</p>` + (sets ? `<p class="try"><span>${esc(tr("try"))}</span>` +
+      [["AAPL,MSFT,GOOGL", "Apple, Microsoft, Alphabet"], ["F,GM", "Ford, GM"], ["NVDA,AMD,INTC", "NVIDIA, AMD, Intel"]].map(([r, l]) =>
+        `<button type="button" class="eg" data-try-set="${r}">${esc(l)}</button>`).join("") + `</p>` : "") + `</div>`;
   }
 
   return {
@@ -351,7 +354,7 @@ export function renderResult(el, tbl, ctx, opts = {}) {
         [["xlsx", "cmp_dl_xlsx"], ["pdf", "cmp_dl_pdf"], ["pptx", "cmp_dl_pptx"], ["csv", "cmp_dl_csv"]].map(([f, k]) =>
           `<button type="button" class="mi" role="menuitem" data-dl="${f}">${esc(tr(k))}</button>`).join("") + `</div></span>` : "") +
       `</div>` +
-      (tbl.notes.length ? `<div class="notes">${tbl.notes.map((n) => `<p>${esc(n)}</p>`).join("")}</div>` : "") +
+      (tbl.notes.length ? `<div class="notes"><svg class="i" aria-hidden="true"><use href="#i-info"/></svg><div>${tbl.notes.map((n) => `<p>${esc(n)}</p>`).join("")}</div></div>` : "") +
       (opts.waiting ? `<p class="note wait"><i class="spin" aria-hidden="true"></i>${esc(tr("cmp_waiting", opts.waiting))}</p>` : "") +
       (one ? bars(tbl.metrics[0]) : view === "table" ? table() :
         `<div class="cgrid">${tbl.metrics.map((m) => `<section class="ccard"><h3>${esc(m.label)}</h3>${bars(m)}</section>`).join("")}</div>`) +

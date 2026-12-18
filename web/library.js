@@ -46,7 +46,7 @@ export function initLibrary(ctx) {
     if (!S.items) { docsEl.innerHTML = `<div class="skel" aria-hidden="true">${"<i></i>".repeat(5)}</div>`; return; }
     if (!S.items.length) {
       $("#lib-count").textContent = "";
-      docsEl.innerHTML = `<div class="empty-state"><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-lib"/></svg></span>` +
+      docsEl.innerHTML = `<div class="empty-state">` +
         `<p>${esc(tr("lib_empty"))}</p><a class="btn pri" href="/" data-link>${esc(tr("lib_empty_go"))}</a></div>`;
       return;
     }

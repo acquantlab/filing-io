@@ -57,33 +57,33 @@
 </header>
 <div id="progress" class="progress" hidden><i id="progress-fill"></i></div>
 
-<!-- Home: what to do today; read a document, or go to a service -->
+<!-- Home: the search for a filing, then the other services as an index -->
 <section id="home" class="screen">
   <main id="main" class="empty">
-    <h1 class="hello" data-i18n="home_title">What do you want to do today?</h1>
-    <p class="lead" data-i18n="lead">Reads a US company's filings figure by figure, and cites the page of every one.</p>
+    <h1 class="hello" data-i18n="home_title">Read a US company's filings, figure by figure.</h1>
+    <p class="lead" data-i18n="lead">Every number comes with the page it is printed on.</p>
     <form id="search-form" class="field" role="search" autocomplete="off">
       <label for="q" class="sr" data-i18n="search_label">Company, ticker or a document's address</label>
       <svg class="mark" aria-hidden="true"><use href="#i-search"/></svg>
       <input id="q" type="search" data-slash data-i18n-ph="search_ph" placeholder="Company, ticker or a document's address" autocomplete="off" spellcheck="false" autofocus aria-controls="results">
     </form>
     <p class="hint" data-i18n-html="hint"></p>
-    <div class="try">
+    <p class="try">
       <span data-i18n="try">Try</span>
-      <button type="button" class="chip" data-try="AAPL">AAPL</button>
-      <button type="button" class="chip" data-try="MSFT">MSFT</button>
-      <button type="button" class="chip" data-try="NVDA">NVDA</button>
-      <a class="chip" href="/compare?c=AAPL,MSFT&amp;g=profitability" data-link><svg class="i" aria-hidden="true"><use href="#i-compare"/></svg><span data-i18n="try_vs">Apple vs Microsoft</span></a>
-    </div>
+      <button type="button" class="eg" data-try="AAPL">AAPL</button>
+      <button type="button" class="eg" data-try="MSFT">MSFT</button>
+      <button type="button" class="eg" data-try="NVDA">NVDA</button>
+      <a class="eg" href="/compare?c=AAPL,MSFT&amp;g=profitability" data-link><svg class="i" aria-hidden="true"><use href="#i-compare"/></svg><span data-i18n="try_vs">Apple vs Microsoft</span></a>
+    </p>
     <input id="file" type="file" accept=".pdf,.htm,.html,.xhtml,.xml" hidden>
     <div id="results" aria-live="polite"></div>
     <div id="home-more">
-      <nav class="services" data-i18n-aria="services" aria-label="Services">
-        <button type="button" class="svc" data-act="read"><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-doc"/></svg></span><b data-i18n="svc_read">Read</b><span data-i18n="svc_read_t">A filing, figure by figure, each one cited to its page.</span></button>
-        <a class="svc" href="/compare" data-link><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-compare"/></svg></span><b data-i18n="nav_compare">Compare</b><span data-i18n="svc_compare_t">2 to 8 companies, on the figures you choose.</span></a>
-        <a class="svc" href="/ask" data-link><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-ai"/></svg></span><b data-i18n="nav_ask">Ask</b><span data-i18n="svc_ask_t">A free question to your AI; every number checked.</span></a>
-        <a class="svc" href="/library" data-link><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-lib"/></svg></span><b data-i18n="nav_library">Library</b><span data-i18n="svc_library_t">Everything read and compared on this computer.</span></a>
-      </nav>
+      <nav class="services" data-i18n-aria="services" aria-label="Services"><ul>
+        <li><button class="svc" type="button" data-act="read"><svg class="i" aria-hidden="true"><use href="#i-doc"/></svg><b data-i18n="svc_read">Read</b><span data-i18n="svc_read_t">A filing, figure by figure, each one cited to its page.</span><svg class="i go" aria-hidden="true"><use href="#i-arrow"/></svg></button></li>
+        <li><a class="svc" href="/compare" data-link><svg class="i" aria-hidden="true"><use href="#i-compare"/></svg><b data-i18n="nav_compare">Compare</b><span data-i18n="svc_compare_t">2 to 8 companies, on the figures you choose.</span><svg class="i go" aria-hidden="true"><use href="#i-arrow"/></svg></a></li>
+        <li><a class="svc" href="/ask" data-link><svg class="i" aria-hidden="true"><use href="#i-ai"/></svg><b data-i18n="nav_ask">Ask</b><span data-i18n="svc_ask_t">A free question to your AI; every number checked.</span><svg class="i go" aria-hidden="true"><use href="#i-arrow"/></svg></a></li>
+        <li><a class="svc" href="/library" data-link><svg class="i" aria-hidden="true"><use href="#i-lib"/></svg><b data-i18n="nav_library">Library</b><span data-i18n="svc_library_t">Everything read and compared on this computer.</span><svg class="i go" aria-hidden="true"><use href="#i-arrow"/></svg></a></li>
+      </ul></nav>
       <section id="recent" class="resume"></section>
     </div>
   </main>

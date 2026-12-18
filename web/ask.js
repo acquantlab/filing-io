@@ -15,14 +15,12 @@ export function initAsk(ctx) {
   root.innerHTML = `
   <div class="svc-page">
     <header class="pg-head"><h1>${esc(tr("nav_ask"))}</h1><p>${esc(tr("ask_sub"))}</p></header>
-    <section class="panel" id="ask-off" hidden>
-      <div class="off"><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-ai"/></svg></span>
-        <div><h2>${esc(tr("ask_off_h"))}</h2><p>${esc(tr("ask_off"))}</p>
-          <div class="acts"><button type="button" class="btn pri" data-act="settings"><svg class="i" aria-hidden="true"><use href="#i-gear"/></svg>${esc(tr("ask_off_set"))}</button>
-          <a class="btn" href="/compare" data-link><svg class="i" aria-hidden="true"><use href="#i-compare"/></svg>${esc(tr("ask_off_cmp"))}</a></div></div>
-      </div>
+    <section class="off" id="ask-off" hidden>
+      <div><h2>${esc(tr("ask_off_h"))}</h2><p>${esc(tr("ask_off"))}</p></div>
+      <div class="acts"><button type="button" class="btn pri" data-act="settings"><svg class="i" aria-hidden="true"><use href="#i-gear"/></svg>${esc(tr("ask_off_set"))}</button>
+        <a class="btn" href="/compare" data-link><svg class="i" aria-hidden="true"><use href="#i-compare"/></svg>${esc(tr("ask_off_cmp"))}</a></div>
     </section>
-    <form class="panel askbox" id="ask-form">
+    <form class="askbox" id="ask-form">
       <label class="lbl" for="ask-q">${esc(tr("ask_q"))}</label>
       <textarea id="ask-q" data-slash rows="3" maxlength="${MAX_Q}" spellcheck="true" placeholder="${esc(tr("ask_ph"))}"></textarea>
       <div class="askfoot">
@@ -30,8 +28,8 @@ export function initAsk(ctx) {
         <span class="count" id="ask-count" aria-live="polite"></span>
         <button type="submit" class="btn pri" id="ask-go"><svg class="i" aria-hidden="true"><use href="#i-ai"/></svg><span>${esc(tr("ask_go"))}</span></button>
       </div>
-      <div class="try" id="ask-try">${esc(tr("try"))} ${[1, 2, 3].map((n) =>
-        `<button type="button" class="chip" data-example="${n}">${esc(tr("ask_ex" + n))}</button>`).join("")}</div>
+      <div class="examples" id="ask-try"><p class="lbl">${esc(tr("try"))}</p><ul>${[1, 2, 3].map((n) =>
+        `<li><button type="button" class="ex" data-example="${n}">${esc(tr("ask_ex" + n))}</button></li>`).join("")}</ul></div>
     </form>
     <section id="ask-out" class="result" aria-live="polite"></section>
   </div>`;
