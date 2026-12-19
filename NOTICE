@@ -7,7 +7,7 @@ CONDITIONS OF ANY KIND. It is not financial advice.
 Third-party components, each under its own licence:
 
 Bundled files
-- web/fonts: Geist (Copyright 2024 The Geist Project Authors), SIL Open Font License 1.1 (web/fonts/OFL-Geist.txt).
+- web/fonts: Public Sans (Copyright 2015 The Public Sans Project Authors), SIL Open Font License 1.1 (web/fonts/OFL-PublicSans.txt).
 - analyst/fonts: Liberation Sans (SIL OFL 1.1), Droid Sans Fallback and Nanum Gothic (Apache 2.0 / SIL OFL 1.1),
   unmodified; see analyst/fonts/README.md.
 

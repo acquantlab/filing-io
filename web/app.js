@@ -402,7 +402,6 @@ document.addEventListener("click", (e) => {
   if (tryIt) return start({ kind: "sec", query: tryIt.dataset.try });
   const add = e.target.closest("[data-compare]");
   if (add) return navigate(compareHref(add.dataset.compare));
-  if (e.target.closest(".svc[data-act=read]")) { $("#q").focus(); $("#q").scrollIntoView({ block: "center", behavior: reduced ? "auto" : "smooth" }); }
 });
 
 // links inside the app (the tabs, the service cards, a comparison) change the screen without reloading the page

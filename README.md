@@ -85,7 +85,7 @@ On Windows, run `$env:FILINGIO_UNINSTALL = 1` first, then the install line, in t
 
 ## What it does
 
-<p align="center"><img src="docs/screenshots/home.png" width="820" alt="The Home page: search a company, or open Compare, Ask or Library"></p>
+<p align="center"><img src="docs/screenshots/home.png" width="820" alt="The Home page: search a company, or pick up what you opened last"></p>
 
 The bar at the top leads to the four services: Home (where you read a filing), Compare, Ask and Library. Each one has
 its own address, so the browser's back button and bookmarks work.

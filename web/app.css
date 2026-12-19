@@ -1,13 +1,19 @@
 /* filing.io, interface "Focus": the filing page sits alone in the window, one caption under the lens names the figure being
-   read, everything else waits until it is asked for. Geist for the interface and the figures (tabular); sizes 12.5, 14,
+   read, everything else waits until it is asked for. Public Sans for the interface and the figures (tabular); sizes 12.5, 14,
    17 and 22 px, 26 for a page's title and one display size for Home's line. Blue is the one colour (lens, caption,
    progress, focus, primary buttons); green and red only say up and down, always with the sign. The variables are set by
    themes.js; these are the light ones, for the first paint.
    The portal around the reader is an index, not a deck of cards: lists are ruled rows, a box only holds the fields
    that belong together (Compare's builder), shadows only lift what floats (menus, panels, dialogs). Three radii:
    6 px for tokens, 9 for controls, 14 for boxes. */
-@font-face { font-family: "Geist"; font-style: normal; font-display: swap; font-weight: 100 900;
-  src: url(fonts/geist-latin-wght-normal.woff2) format("woff2"); }
+/* Public Sans: the typeface of US federal websites (USWDS), for a tool that reads US federal filings. Plain, upright,
+   tabular figures; latin and latin-ext here, other scripts fall back to the system's sans */
+@font-face { font-family: "Public Sans"; font-style: normal; font-display: swap; font-weight: 100 900;
+  src: url(fonts/public-sans-latin-wght-normal.woff2) format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Public Sans"; font-style: normal; font-display: swap; font-weight: 100 900;
+  src: url(fonts/public-sans-latin-ext-wght-normal.woff2) format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
 
 :root {
   --ground: #ffffff; --pane: #f5f7fa; --ink: #0a0b0d; --mute: #5b616e; --line: #e4e7ec;
@@ -15,7 +21,7 @@
   --shadow: 0 1px 2px rgba(10, 11, 13, .06), 0 8px 28px rgba(10, 11, 13, .12); --scrim: rgba(10, 11, 13, .28);
   --wash: color-mix(in srgb, var(--ink) 5%, transparent);
   --tint: color-mix(in srgb, var(--blue) 14%, transparent);
-  --sans: Geist, system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+  --sans: "Public Sans", system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
   --t-s: 12.5px; --t-m: 14px; --t-l: 17px; --t-xl: 22px; --t-h: 26px; --t-d: clamp(30px, 1.6vw + 20px, 42px);
   --r1: 6px; --r2: 9px; --r3: 14px;
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px;
@@ -35,7 +41,7 @@ a { color: inherit; }
 ::selection { background: var(--tint); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 [hidden] { display: none !important; }
-svg.i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+svg.i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: square; stroke-linejoin: miter; }
 .error { color: var(--down); }
 .screen { min-height: calc(100% - 60px); }
 
@@ -84,7 +90,7 @@ select { border: 1px solid var(--line); border-radius: 8px; background: var(--gr
 .progress { position: fixed; left: 0; right: 0; top: 0; height: 2px; background: var(--line); z-index: 30; }
 .progress i { display: block; height: 100%; width: 0; background: var(--blue); transition: width .4s ease; }
 
-/* ---------- home: the line, the search, then the services as an index ---------- */
+/* ---------- home: the line, the search, what was opened recently ---------- */
 #main { width: min(760px, 100% - 48px); margin: 0 auto; padding: 6vh 0 80px; transition: padding-top .35s ease; }
 #main.empty { padding-top: 12vh; }
 .hello { margin: 0 0 var(--s3); font-size: var(--t-d); font-weight: 640; line-height: 1.06; letter-spacing: -.035em; text-wrap: balance; }
@@ -102,19 +108,6 @@ select { border: 1px solid var(--line); border-radius: 8px; background: var(--gr
   transition: border-color .15s, background-color .15s; }
 .chip:hover { border-color: var(--blue); background: var(--tint); }
 .chip svg.i { width: 14px; height: 14px; color: var(--blue); }
-/* the services: one ruled row each, like the contents page of a filing */
-.services { margin-top: var(--s7); }
-.services ul { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
-.services li { border-bottom: 1px solid var(--line); }
-.svc { display: grid; grid-template-columns: 16px 8.5rem minmax(0, 1fr) 16px; align-items: baseline; column-gap: var(--s4); width: 100%; padding: 15px 2px;
-  border: 0; border-radius: 0; background: none; color: var(--ink); text-align: left; text-decoration: none; font-size: var(--t-m); }
-.svc svg.i { align-self: center; color: var(--mute); transition: color .15s; }
-.svc b { font-size: var(--t-l); font-weight: 600; letter-spacing: -.01em; transition: color .15s; }
-.svc > span { color: var(--mute); }
-.svc .go { color: var(--blue); opacity: 0; transform: translateX(-4px); transition: opacity .15s, transform .2s var(--ease); }
-.svc:hover b, .svc:hover svg.i:first-child { color: var(--blue); }
-.svc:hover .go, .svc:focus-visible .go { opacity: 1; transform: none; }
-@media (hover: none) { .svc .go { opacity: 1; transform: none; } }
 .field { position: relative; }
 .field input { width: 100%; height: 60px; border: 1px solid var(--line); border-radius: 12px; background: var(--ground);
   padding: 0 20px 0 54px; font-size: var(--t-xl); letter-spacing: -.01em; }
@@ -325,7 +318,7 @@ dialog .note { margin: -6px 0 12px; }
 .svc-page { width: min(1040px, 100% - 48px); margin: 0 auto; padding: var(--s7) 0 96px; }
 .pg-head { margin-bottom: var(--s6); }
 .pg-head h1 { margin: 0; font-size: var(--t-h); font-weight: 640; line-height: 1.15; letter-spacing: -.025em; }
-.pg-head p { margin: var(--s2) 0 0; color: var(--mute); max-width: 64ch; }
+.pg-head p { margin: var(--s2) 0 0; color: var(--mute); max-width: 64ch; text-wrap: pretty; }
 .lbl { margin: 0; font-size: var(--t-s); font-weight: 560; color: var(--mute); }
 .panel { padding: var(--s4) var(--s4) var(--s3); margin-bottom: var(--s3); border: 1px solid var(--line); border-radius: var(--r3); background: var(--ground); }
 /* Compare's builder: one box, a row for the companies and one for the figures, each named in the left column */
@@ -547,10 +540,6 @@ a.btn, .acts .btn { display: inline-flex; align-items: center; gap: 7px; text-de
   .tabs { margin-left: 0; }
   .tabs a { padding: 0 10px; }
   .tabs a[aria-current="page"]::after { left: 6px; right: 6px; }
-  .services { margin-top: var(--s6); }
-  .svc { grid-template-columns: 16px minmax(0, 1fr) 16px; row-gap: 2px; column-gap: var(--s3); }
-  .svc > span { grid-column: 2; font-size: var(--t-s); }
-  .svc .go { grid-column: 3; grid-row: 1; }
   .rc { grid-template-columns: minmax(0, 1fr); row-gap: 1px; }
   .panel.builder { padding: 0 var(--s4); }
   .bline { grid-template-columns: minmax(0, 1fr) auto; row-gap: var(--s3); }
