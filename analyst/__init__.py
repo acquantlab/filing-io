@@ -8,7 +8,7 @@ Modules:
     statements  statement lines recognised by their labels (documents without tags)
     tables      HTML statement tables with their column periods
     financials  facts -> headline figures, ratios, checks and findings (deterministic)
-    pipeline    any document -> one analysis the page plays back
+    pipeline    any document -> one analysis the page shows
     ai, reader  the AI context, from the AI the user brings; every number checked against the pages
     pdfreport, pptx_report, xlsx_export, charts   the downloads
 

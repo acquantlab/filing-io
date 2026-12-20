@@ -4,9 +4,9 @@
 side.**
 
 filing.io has four services:
-- **Read.** Open a 10-K and a magnifying lens moves over the real pages, reading each figure. The statements are
-  checked, and you can download them as a PDF report, slides or an Excel workbook, with every number linked to its
-  page.
+- **Read.** Open a 10-K: in a few seconds every figure is read and marked on the real pages, next to the statements.
+  Click a line and the page goes to where its number is printed. The statements are checked, and you can download
+  them as a PDF report, slides or an Excel workbook, with every number linked to its page.
 - **Compare.** Put 2 to 8 companies side by side, on the figures you name or pick. Every figure is cited to its page,
   and the comparison downloads as Excel, PDF, PowerPoint or CSV.
 - **Ask.** Ask a question in your own words, to the AI you bring. Every number in its answer is checked against the
@@ -15,7 +15,7 @@ filing.io has four services:
 
 It runs on your own computer, needs no account, and is open source.
 
-<p align="center"><img src="docs/screenshots/reading.gif" width="820" alt="The lens magnifying each figure of Apple's 2026 income statement and highlighting it on the page"></p>
+<p align="center"><img src="docs/screenshots/reading.gif" width="820" alt="Apple's 10-K read in about a second: the steps of the reading, then its pages with every figure marked beside the statements; clicking Net income takes the page to it"></p>
 
 [![tests](https://github.com/acquantlab/filing-io/actions/workflows/test.yml/badge.svg)](https://github.com/acquantlab/filing-io/actions/workflows/test.yml)
 [![licence: Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-blue)](LICENSE)
@@ -92,7 +92,7 @@ its own address, so the browser's back button and bookmarks work.
 
 ### Read a filing
 
-<p align="center"><img src="docs/screenshots/search.png" width="49%" alt="Search a company"> <img src="docs/screenshots/statements.png" width="49%" alt="The statements, each line with its page"></p>
+<p align="center"><img src="docs/screenshots/search.png" width="49%" alt="Search a company"> <img src="docs/screenshots/statements.png" width="49%" alt="The statements beside the page, each line with its page"></p>
 
 1. **Find the document.** Search a company on SEC EDGAR. You can open these filings:
    - annual reports: 10-K, 20-F and 40-F
@@ -101,8 +101,9 @@ its own address, so the browser's back button and bookmarks work.
    - IPO prospectuses: S-1 and F-1
 
    You can also paste the address of a PDF or HTML document, or drop a file on the page.
-2. **Read it.** The lens magnifies each figure it reads on the original pages and highlights it there. How a figure is
-   read depends on the document:
+2. **Read it.** While it reads, the screen lists each step as it happens. Then every figure is marked on the
+   original pages, and each line of the statements takes you to its number on the page. How a figure is read depends
+   on the document:
    - **Inline XBRL filings:** from their tags.
    - **PDF and HTML:** from their tables.
    - **Scans:** with OCR, run on your computer.

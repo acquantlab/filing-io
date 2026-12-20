@@ -3,7 +3,7 @@
 Works for SEC filings (10-K, 10-Q, 20-F, 40-F; us-gaap, and ifrs-full for the foreign
 issuers listed in the US that file 20-F or 40-F). Every number the report uses is an
 ix:nonFraction tag in the filing, so its value AND its exact place on the page are
-known without guessing: the lens goes to the very element that holds it.
+known without guessing: the page marks the very element that holds it.
 
 Output HTML is sanitised: no scripts, no event handlers, no external frames.
 """
@@ -328,7 +328,7 @@ CHUNK = 6000          # characters in a page cut from a document that has none
 
 def _chunks(body) -> list[list]:
     """Reflowed documents without pages: blocks of about a printed page, cut at block boundaries, preferably
-    before a heading, so the lens and the AI have pages to work with."""
+    before a heading, so the reader and the AI have pages to work with."""
     tops = [k for k in body if isinstance(k.tag, str)]
     total = sum(len(_text(k)) for k in tops)
     if total <= CHUNK * 3:

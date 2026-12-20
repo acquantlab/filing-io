@@ -1,4 +1,4 @@
-"""Any document -> one "analysis" the page plays back.
+"""Any document -> one "analysis" the page shows.
 
 analysis = {
   id, kind ("ixbrl" | "pdf" | "html"), title, subtitle, source, lang, version, private,

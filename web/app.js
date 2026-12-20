@@ -797,7 +797,7 @@ function showAll(a, linked) {
 
 const PAGE_CSS = `[data-f].fm{background-color:rgba(${PAGE.rgb},${PAGE.read});mix-blend-mode:multiply;border-radius:2px}
 [data-f].fm.fl{animation:fl .6s ease-out}
-@keyframes fl{from{background-color:rgba(${PAGE.rgb},.55);box-shadow:0 0 0 4px rgba(${PAGE.rgb},.25)}}`;
+@keyframes fl{from{background-color:rgba(${PAGE.rgb},${PAGE.live});box-shadow:0 0 0 4px rgba(${PAGE.rgb},.25)}}`;
 
 class PageView {
   constructor(a) {

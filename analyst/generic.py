@@ -195,7 +195,7 @@ def _scale(size, want: float) -> float:
 
 
 def pdf_document(data: bytes, img_dir: Path, img_url: str, on_ocr=None) -> dict:
-    """PDF -> page images + transparent word layer (so the lens can find the words).
+    """PDF -> page images + transparent word layer (so the page can mark the words).
     Pages without real text (scans, glyph codes) are read with OCR; on_ocr(done, total) follows it."""
     import pypdfium2 as pdfium
 
@@ -750,7 +750,7 @@ def html_document(data: bytes, base_url: Optional[str], trusted: bool = True) ->
         inner = "".join(etree.tostring(c, method="html", encoding="unicode", with_tail=True) for c in frag)
         pages_out.append({"n": pi, "html": (frag.text and html.escape(frag.text) or "") + inner})
 
-    # the statement figures become facts the lens reads: link each table cell to its figure
+    # the statement figures become facts marked on the page: link each table cell to its figure
     for mm in fin["metrics"].values():
         for which in ("cur", "prev"):
             o = mm.get(which)
