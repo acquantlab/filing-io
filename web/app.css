@@ -150,10 +150,24 @@ select { border: 1px solid var(--line); border-radius: 8px; background: var(--gr
 /* ---------- loading ---------- */
 #loading { display: flex; align-items: center; justify-content: center; }
 .load-box { width: min(560px, 90vw); }
-#load-step { font-size: var(--t-l); margin: 0 0 14px; }
 .bar-load { height: 4px; background: var(--line); border-radius: 2px; overflow: hidden; }
 .bar-load i { display: block; height: 100%; width: 2%; transition: width .4s ease; background: var(--blue); }
 #load-error { margin: 14px 0; }
+/* the steps of the reading: ruled rows; the one in progress in ink with a breathing dot, the ones done grey and ticked */
+.steps { list-style: none; margin: 18px 0 0; padding: 0; }
+.steps li { display: flex; align-items: center; gap: 10px; min-height: 38px; border-top: 1px solid var(--line); animation: step-in .16s ease-out; }
+.steps li:first-child { border-top: 0; }
+.steps .i, .steps .dot { width: 14px; height: 14px; flex: none; }
+.steps .i { display: none; color: var(--mute); }
+.steps .dot { display: grid; place-items: center; }
+.steps .dot::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--blue); animation: breathe .9s ease-in-out infinite alternate; }
+.steps li.done { color: var(--mute); }
+.steps li.done .i { display: block; }
+.steps li.done .dot { display: none; }
+.steps li.err { color: var(--down); }
+.steps li.err .dot::before { background: var(--down); animation: none; }
+@keyframes step-in { from { opacity: 0; transform: translateY(3px); } }
+@keyframes breathe { from { opacity: .3; transform: scale(.75); } }
 
 /* ---------- reader: the original pages, scrolled, beside the sheet ---------- */
 #reader { position: relative; height: calc(100vh - 60px); height: calc(100dvh - 60px); overflow: hidden; }

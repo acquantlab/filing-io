@@ -450,24 +450,38 @@ async function start(req) {
   try { const { job } = await postJSON("/api/analyze", req); await follow(job); } catch (err) { loadingError(err); }
 }
 
+// the steps of the reading, as the server takes them: a step whose text changes only in its numbers (OCR "page 3 of
+// 40") is the same step, updated in place. Nothing waits for them: the reader opens as soon as the reading is done.
+function stepTo(text) {
+  if (!text) return;
+  const list = $("#load-steps"), last = list.lastElementChild, key = String(text).replace(/\d+/g, "#");
+  if (last?.dataset.key === key) { last.querySelector("span").textContent = text; return; }
+  last?.classList.add("done");
+  const li = document.createElement("li");
+  li.dataset.key = key;
+  li.innerHTML = `<svg class="i" aria-hidden="true"><use href="#i-check"/></svg><i class="dot" aria-hidden="true"></i><span></span>`;
+  li.querySelector("span").textContent = text;
+  list.append(li);
+}
 function loadingReset(step) {
-  $("#load-step").textContent = step; $("#load-bar").style.width = "2%";
+  $("#load-steps").replaceChildren(); stepTo(step);
+  $("#load-bar").style.width = "2%";
   $("#load-error").hidden = true; $("#load-back").hidden = true;
 }
 function loadingError(err) {
   $("#load-error").textContent = err?.message || String(err); $("#load-error").hidden = false; $("#load-back").hidden = false;
-  $("#load-step").textContent = tr("not_started");
+  $("#load-steps").lastElementChild?.classList.add("err");
 }
 $("#load-back").addEventListener("click", () => goHome());
 
 async function follow(job) {
   for (;;) {
     const j = await api("/api/job/" + job);
-    $("#load-step").textContent = j.step;
+    stepTo(j.step);
     $("#load-bar").style.width = Math.round(j.progress * 100) + "%";
     if (j.status === "done") return openAnalysis(j.analysis_id);
     if (j.status === "error") return loadingError(j.error);
-    await sleep(250);
+    await sleep(100);
   }
 }
 

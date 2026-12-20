@@ -29,6 +29,7 @@
   <symbol id="i-doc" viewBox="0 0 16 16"><path d="M3.25 1.75h6.25l3.25 3.25v9.25h-9.5zM9.5 1.75V5h3.25M5.75 8.25h4.5M5.75 11h4.5"/></symbol>
   <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 2.5v11M2.5 8h11"/></symbol>
   <symbol id="i-back" viewBox="0 0 16 16"><path d="M13.5 8h-10M7.5 4l-4 4 4 4"/></symbol>
+  <symbol id="i-check" viewBox="0 0 16 16"><path d="M3 8.5l3.25 3.25L13 5"/></symbol>
   <symbol id="i-info" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 7.25v4"/><path d="M7.25 4.25h1.5v1.5h-1.5z" fill="currentColor" stroke="none"/></symbol>
   <symbol id="i-globe" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M2 8h12M8 2c1.75 1.6 2.6 3.6 2.6 6S9.75 12.4 8 14M8 2C6.25 3.6 5.4 5.6 5.4 8S6.25 12.4 8 14"/></symbol>
   <!-- Settings: two sliders, things to set -->
@@ -87,8 +88,8 @@
 <!-- Loading -->
 <section id="loading" class="screen" hidden>
   <div class="load-box">
-    <p id="load-step"></p>
     <div class="bar-load"><i id="load-bar"></i></div>
+    <ol id="load-steps" class="steps" aria-live="polite"></ol>
     <p id="load-error" class="error" hidden></p>
     <button id="load-back" type="button" class="btn pri" hidden data-i18n="back_search">Back to search</button>
   </div>

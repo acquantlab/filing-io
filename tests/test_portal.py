@@ -40,3 +40,13 @@ def test_reader_has_no_lens_and_shows_every_figure_at_once():
     app = (WEB / "app.js").read_text(encoding="utf-8")
     for gone in ("targetSeconds", "class Director", "lens.js"):
         assert gone not in app, gone
+
+
+def test_loading_lists_the_steps_and_polls_every_100_ms():
+    page = client().get("/").text
+    box = page[page.index('<section id="loading"'):page.index("</section>", page.index('<section id="loading"'))]
+    assert 'id="load-steps"' in box and 'id="i-check"' in page
+    app = (WEB / "app.js").read_text(encoding="utf-8")
+    follow = app[app.index("async function follow(job)"):]
+    follow = follow[:follow.index("\n}\n")]
+    assert "await sleep(100)" in follow and "stepTo(j.step)" in follow
