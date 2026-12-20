@@ -1,7 +1,10 @@
 """The portal: every section has its own address, served as the one page, with the tabs that lead to each."""
 import re
+from pathlib import Path
 
 from app_client import client
+
+WEB = Path(__file__).parent.parent / "web"
 
 
 def test_portal_pages_are_served():
@@ -28,8 +31,6 @@ def test_settings_close_sits_in_the_header_above_every_section():
     assert 'id="set-close"' in head                    # reachable without scrolling to the end
     assert settings.count('id="set-close"') == 1
 
-
-WEB = __import__("pathlib").Path(__file__).parent.parent / "web"
 
 
 def test_reader_has_no_lens_and_shows_every_figure_at_once():
