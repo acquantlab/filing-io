@@ -15,9 +15,6 @@
   <symbol id="i-search" viewBox="0 0 16 16"><circle cx="6.75" cy="6.75" r="4.5"/><path d="M10 10l4.25 4.25"/></symbol>
   <symbol id="i-dl" viewBox="0 0 16 16"><path d="M8 2v8.5M4.5 7 8 10.5 11.5 7M2.5 13.75h11"/></symbol>
   <symbol id="i-x" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></symbol>
-  <symbol id="i-play" viewBox="0 0 16 16"><path d="M5 3v10l8-5z" fill="currentColor" stroke="none"/></symbol>
-  <symbol id="i-pause" viewBox="0 0 16 16"><path d="M4.5 3h2.5v10H4.5zM9 3h2.5v10H9z" fill="currentColor" stroke="none"/></symbol>
-  <symbol id="i-restart" viewBox="0 0 16 16"><path d="M3 8a5 5 0 1 0 1.5-3.6M2.75 2v3h3"/></symbol>
   <symbol id="i-stmt" viewBox="0 0 16 16"><path d="M2.5 3h11M2.5 6.5h11M2.5 10h7M2.5 13.5h9"/></symbol>
   <!-- the AI: a speech bubble with two lines of text, what it gives back -->
   <symbol id="i-ai" viewBox="0 0 16 16"><path d="M2 2.75h12v8.5H8.25L5 14v-2.75H2zM5 5.75h6M5 8.25h3.5"/></symbol>
@@ -46,13 +43,6 @@
     <a href="/ask" data-nav="ask"><svg class="i" aria-hidden="true"><use href="#i-ai"/></svg><span data-i18n="nav_ask">Ask</span></a>
     <a href="/library" data-nav="library"><svg class="i" aria-hidden="true"><use href="#i-lib"/></svg><span data-i18n="nav_library">Library</span></a>
   </nav>
-  <div id="bar-reader" class="reading" hidden>
-    <span id="r-counter" class="count" aria-live="off"></span>
-    <span class="wrap">
-      <button id="pagebtn" type="button" class="pagebtn" aria-haspopup="true" aria-expanded="false" aria-controls="pages-pop"></button>
-      <div id="pages-pop" class="pop top" role="group" data-i18n-aria="pages_list" aria-label="Pages with figures" hidden></div>
-    </span>
-  </div>
   <div class="end">
     <button id="upd-chip" type="button" class="ai upd" hidden><span class="dot" aria-hidden="true"></span><span id="upd-text"></span></button>
     <button id="ai-state" type="button" class="ai" data-on="false" hidden><span class="dot" aria-hidden="true"></span><span id="ai-text"></span></button>
@@ -60,7 +50,6 @@
     <button id="open-settings" type="button" class="btn"><svg class="i" aria-hidden="true"><use href="#i-gear"/></svg><span data-i18n="settings">Settings</span></button>
   </div>
 </header>
-<div id="progress" class="progress" hidden><i id="progress-fill"></i></div>
 
 <!-- Home: the search for a filing, and what was opened recently; the tabs lead to the other services -->
 <section id="home" class="screen">
@@ -105,13 +94,10 @@
   </div>
 </section>
 
-<!-- Reading: the page alone, the lens, one caption; the statements, the result and the AI context in one sheet -->
+<!-- Reading: the original pages, every figure read marked on them; the statements, the result and the AI context in one sheet -->
 <section id="reader" class="screen" hidden>
   <div id="stage">
-    <div id="doc-layer"><iframe id="doc" title="Document" sandbox="allow-same-origin"></iframe></div>
-    <canvas id="marks"></canvas>
-    <canvas id="lens"></canvas>
-    <button id="caption" type="button" class="caption" hidden><span class="what"></span><span class="val"></span><span class="pg"></span></button>
+    <div id="doc-size"><div id="doc-layer"><iframe id="doc" title="Document" sandbox="allow-same-origin"></iframe></div></div>
   </div>
 
   <aside id="sheet" class="sheet" aria-labelledby="sx-title">
@@ -134,10 +120,7 @@
   </aside>
 
   <nav id="pill" class="pill">
-    <button id="play" type="button" class="b play lens-only" data-state="pause"><svg class="i ic-play"><use href="#i-play"/></svg><svg class="i ic-pause"><use href="#i-pause"/></svg></button>
-    <button id="restart" type="button" class="b lens-only"><svg class="i"><use href="#i-restart"/></svg><span data-i18n="restart">Restart</span></button>
-    <span class="sep lens-only"></span>
-    <button id="open-sheet" type="button" class="b lens-only" aria-controls="sheet" aria-expanded="false"><svg class="i"><use href="#i-stmt"/></svg><span data-i18n="statements">Statements</span></button>
+    <button id="open-sheet" type="button" class="b wide-only" aria-controls="sheet" aria-expanded="false"><svg class="i"><use href="#i-stmt"/></svg><span data-i18n="statements">Statements</span></button>
     <button id="ctx-open" type="button" class="b"><svg class="i"><use href="#i-ai"/></svg><span data-i18n="ctx_btn">AI context</span></button>
     <span class="wrap">
       <button id="download" type="button" class="b" aria-haspopup="menu" aria-expanded="false" aria-controls="dl-menu"><svg class="i"><use href="#i-dl"/></svg><span data-i18n="download">Download</span><svg class="i chev"><use href="#i-chev"/></svg></button>

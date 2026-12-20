@@ -1,6 +1,6 @@
-/* filing.io, interface "Focus": the filing page sits alone in the window, one caption under the lens names the figure being
-   read, everything else waits until it is asked for. Public Sans for the interface and the figures (tabular); sizes 12.5, 14,
-   17 and 22 px, 26 for a page's title and one display size for Home's line. Blue is the one colour (lens, caption,
+/* filing.io, interface "Focus": the filing's own pages beside its statements, every figure read marked where it is
+   printed, everything else waits until it is asked for. Public Sans for the interface and the figures (tabular); sizes
+   12.5, 14, 17 and 22 px, 26 for a page's title and one display size for Home's line. Blue is the one colour (marks,
    progress, focus, primary buttons); green and red only say up and down, always with the sign. The variables are set by
    themes.js; these are the light ones, for the first paint.
    The portal around the reader is an index, not a deck of cards: lists are ruled rows, a box only holds the fields
@@ -81,14 +81,9 @@ select { border: 1px solid var(--line); border-radius: 8px; background: var(--gr
 .ai.upd { color: var(--blue); }
 .ai.upd:hover #upd-text { text-decoration: underline; text-underline-offset: 3px; }
 #open-settings { display: inline-flex; align-items: center; gap: 7px; }
-.reading { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 4px; }
 .count { color: var(--mute); white-space: nowrap; }
 .count b { color: var(--ink); font-weight: 560; }
-.pagebtn { border: 0; background: none; color: var(--mute); padding: 4px 8px; border-radius: 8px; white-space: nowrap; }
-.pagebtn:hover, .pagebtn[aria-expanded="true"] { background: var(--wash); color: var(--ink); }
 .wrap { position: relative; display: inline-flex; }
-.progress { position: fixed; left: 0; right: 0; top: 0; height: 2px; background: var(--line); z-index: 30; }
-.progress i { display: block; height: 100%; width: 0; background: var(--blue); transition: width .4s ease; }
 
 /* ---------- home: the line, the search, what was opened recently ---------- */
 #main { width: min(760px, 100% - 48px); margin: 0 auto; padding: 6vh 0 80px; transition: padding-top .35s ease; }
@@ -160,23 +155,13 @@ select { border: 1px solid var(--line); border-radius: 8px; background: var(--gr
 .bar-load i { display: block; height: 100%; width: 2%; transition: width .4s ease; background: var(--blue); }
 #load-error { margin: 14px 0; }
 
-/* ---------- reader: the page alone ---------- */
+/* ---------- reader: the original pages, scrolled, beside the sheet ---------- */
 #reader { position: relative; height: calc(100vh - 60px); height: calc(100dvh - 60px); overflow: hidden; }
-#stage { position: absolute; inset: 0; overflow: hidden; background: var(--ground); }
-#doc-layer { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
+#stage { position: absolute; inset: 0; overflow: auto; overscroll-behavior: contain; background: var(--ground); }
+#reader:has(.sheet.open) #stage { right: min(580px, 100vw - 40px); }
+#doc-size { position: relative; margin: 0 auto; }
+#doc-layer { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
 #doc { border: 0; display: block; background: transparent; pointer-events: none; color-scheme: light; box-shadow: 0 0 0 1px var(--line), 0 18px 50px rgba(10, 11, 13, .08); }
-#marks, #lens { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-#marks { mix-blend-mode: multiply; }
-
-/* the caption: the one thing that speaks; it hangs under the lens and follows it */
-.caption { position: absolute; left: 0; top: 0; z-index: 6; display: flex; align-items: center; height: 34px; padding: 0 5px 0 14px; border: 0;
-  border-radius: 10px; background: var(--blue); color: var(--on-blue); white-space: nowrap; box-shadow: var(--shadow); will-change: transform; }
-.caption .what { padding-right: 10px; }
-.caption .val { font-weight: 600; padding-right: 10px; }
-.caption .pg { height: 24px; padding: 0 9px; border-radius: 7px; display: inline-flex; align-items: center; font-size: var(--t-s);
-  background: var(--on-blue); color: var(--blue); }
-.caption:hover .pg { text-decoration: underline; text-underline-offset: 3px; }
-.caption:focus-visible { outline-offset: 3px; }
 
 /* the pill */
 .pill { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 45; transition: left .38s cubic-bezier(.3, 0, .2, 1); display: flex; align-items: center; gap: 2px;
@@ -185,36 +170,26 @@ select { border: 1px solid var(--line); border-radius: 8px; background: var(--gr
 /* with the statements open on a window under 1280 px, the pill keeps its icons only, so it fits beside them */
 @media (min-width: 960px) and (max-width: 1279.98px) {
   #reader:has(.sheet.open) .pill .b > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  #reader:has(.sheet.open) .pill .b:not(.play) { padding: 0 11px; }
+  #reader:has(.sheet.open) .pill .b { padding: 0 11px; }
 }
 .pill .b { height: 38px; display: inline-flex; align-items: center; gap: 8px; padding: 0 14px; border: 0; border-radius: 999px; background: none; white-space: nowrap; }
 .pill .b:hover, .pill .b[aria-expanded="true"] { background: var(--wash); }
 .pill .b .chev { width: 12px; height: 12px; margin-left: -2px; }
-.pill .play { width: 38px; padding: 0; justify-content: center; background: var(--blue); color: var(--on-blue); }
-.pill .play:hover { background: var(--blue); filter: brightness(1.1); }
-.pill .play .ic-play, .pill .play[data-state="play"] .ic-pause { display: none; }
-.pill .play .ic-pause, .pill .play[data-state="play"] .ic-play { display: block; }
-.pill .sep { width: 1px; height: 20px; background: var(--line); margin: 0 6px; }
 .pop { position: absolute; bottom: calc(100% + 14px); left: 50%; transform: translateX(-50%); z-index: 30; min-width: 280px; padding: 8px; border-radius: 14px;
   background: var(--pane); box-shadow: 0 0 0 1px var(--line), var(--shadow); }
 .pop.right { left: auto; right: -6px; transform: none; }
-.pop.top { top: calc(100% + 6px); bottom: auto; left: 50%; min-width: 0; max-width: min(420px, 90vw); }
 .pop .mi { display: flex; width: 100%; padding: 9px 12px; border: 0; border-radius: 9px; background: none; text-align: left; white-space: nowrap; }
 .pop .mi:hover, .pop .mi:focus-visible { background: var(--wash); }
 .pop hr { border: 0; border-top: 1px solid var(--line); margin: 6px 4px; }
 .pop .row { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 6px 12px; white-space: nowrap; }
 .pop select { background: var(--ground); }
-.pages { display: flex; flex-wrap: wrap; gap: 4px; padding: 2px; }
-.pages button { min-width: 36px; height: 32px; padding: 0 8px; border: 0; border-radius: 8px; background: none; }
-.pages button:hover { background: var(--wash); }
-.pages button.wait { color: var(--mute); }
-.pages button[aria-current="page"] { background: var(--blue); color: var(--on-blue); font-weight: 560; }
 
 /* ---------- the sheet: statements, result and AI context ---------- */
 .sheet { position: fixed; top: 0; right: 0; bottom: 0; z-index: 40; width: min(580px, 100vw - 40px); display: flex; flex-direction: column;
   background: var(--pane); box-shadow: 0 0 0 1px var(--line), -20px 0 60px rgba(10, 11, 13, .14);
   transform: translateX(105%); visibility: hidden; transition: transform .38s cubic-bezier(.3, 0, .2, 1), visibility 0s .38s; }
 .sheet.open { transform: none; visibility: visible; transition-delay: 0s; }
+.sheet.instant { transition: none; }
 .sx-head { display: flex; align-items: flex-start; gap: 12px; padding: 18px 20px 12px 28px; border-bottom: 1px solid var(--line); }
 .sx-id { min-width: 0; flex: 1; }
 .sx-head h2 { margin: 0; font-size: var(--t-l); font-weight: 560; overflow-wrap: anywhere; }
@@ -230,7 +205,6 @@ select { border: 1px solid var(--line); border-radius: 8px; background: var(--gr
 .st tbody tr { border-top: 1px solid var(--line); }
 .st .cite { width: 52px; white-space: nowrap; }
 .st .cite button { border: 0; background: none; padding: 0; color: var(--blue); font-size: var(--t-s); font-weight: 560; text-decoration: underline; text-underline-offset: 3px; }
-.st td.wait::after { content: ""; display: inline-block; width: 28px; height: 2px; border-radius: 1px; background: var(--line); vertical-align: middle; }
 .st tr.cur { background: color-mix(in srgb, var(--ink) 3%, transparent); box-shadow: inset 2px 0 0 var(--blue); }
 #r-other-list { list-style: none; padding: 0; margin: 0; }
 #r-other-list li { display: flex; gap: 10px; align-items: baseline; padding: 8px 6px; border-top: 1px solid var(--line); }
@@ -266,13 +240,12 @@ select { border: 1px solid var(--line); border-radius: 8px; background: var(--gr
 .tile .y.up { color: var(--up); } .tile .y.down { color: var(--down); }
 .tile .y .vs { color: var(--mute); font-weight: 400; }
 .tile .pg { display: block; margin-top: 6px; }
-.tile .x, .tile .was, .tile .nt { font-size: var(--t-s); color: var(--mute); }
+.tile .exact, .tile .was, .tile .nt { font-size: var(--t-s); color: var(--mute); }
 .card ul { margin: 16px 0 10px; padding-left: 1.3em; line-height: 1.55; }
 .card li { margin-bottom: 6px; }
 .card .foot-note { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 14px; border-top: 1px solid var(--line); padding-top: 10px;
   color: var(--mute); font-size: var(--t-s); }
 .card .foot-note b { color: var(--ink); }
-.card .again { margin-top: 12px; }
 
 /* ---------- dialogs ---------- */
 /* the padding sits on the form inside, so a click on the dialog element itself is a click on the empty space around it */
@@ -526,7 +499,7 @@ a.btn, .acts .btn { display: inline-flex; align-items: center; gap: 7px; text-de
 @media (max-width: 1180px) { .byline { display: none; } }
 @media (max-width: 1320px) { body[data-screen="reader"] .tabs span { display: none; } }
 @media (max-width: 959.98px) {
-  .lens-only, #bar-reader, #stage, .progress, .sheet .x { display: none !important; }
+  .wide-only, #stage, .sheet .x { display: none !important; }
   #reader { height: auto; overflow: visible; padding-bottom: 96px; }
   .sheet { position: static; width: auto; transform: none; visibility: visible; box-shadow: none; background: none; }
   .sx-head { padding: 12px 20px; }
@@ -560,7 +533,6 @@ a.btn, .acts .btn { display: inline-flex; align-items: center; gap: 7px; text-de
   .read .go { display: none; }
   .pill .b span { display: none; }
   .pill .b { padding: 0 11px; }
-  .pill .play { padding: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0s !important; transition-delay: 0s !important; animation: none !important; }

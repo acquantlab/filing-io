@@ -1,8 +1,6 @@
-// Colour themes: the interface (CSS variables) and the lens. Two ids, "light" (default) and "dark"; analyst/themes.py
+// Colour themes: the interface (CSS variables) and the tint of the figures on the page. Two ids, "light" (default) and "dark"; analyst/themes.py
 // holds the same ids for the exported reports. The filing page itself stays white in both; only the interface goes dark.
 // The choice is remembered in this browser.
-
-import { COLORS } from "./lens.js";
 
 export const THEMES = {
   light: {
@@ -21,9 +19,8 @@ export const THEMES = {
   },
 };
 
-// the figures read, tinted on the white page in both themes (Blue at 14 %; the figure being read, a little stronger)
+// the figures read, tinted on the white page in both themes (Blue at 14 %; a figure just reached, stronger)
 export const PAGE = { rgb: "0, 82, 255", read: 0.14, live: 0.32 };
-COLORS.mark = `rgba(${PAGE.rgb}, ${PAGE.live})`;     // the stroke under the figure in the lens
 
 const DEFAULT = "light";
 let current = DEFAULT;
@@ -36,7 +33,6 @@ export function applyTheme(id) {
   for (const [k, v] of Object.entries(th.css)) root.style.setProperty(k, v);
   root.dataset.theme = current;
   root.style.colorScheme = th.dark ? "dark" : "light";
-  COLORS.rim = th.css["--blue"];
   try { localStorage.setItem("filing-theme", current); } catch { /* private window: not remembered */ }
 }
 

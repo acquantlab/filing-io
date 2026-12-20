@@ -27,3 +27,16 @@ def test_settings_close_sits_in_the_header_above_every_section():
     head = settings[:settings.index('data-i18n="set_look"')]
     assert 'id="set-close"' in head                    # reachable without scrolling to the end
     assert settings.count('id="set-close"') == 1
+
+
+WEB = __import__("pathlib").Path(__file__).parent.parent / "web"
+
+
+def test_reader_has_no_lens_and_shows_every_figure_at_once():
+    page = client().get("/").text
+    assert not (WEB / "lens.js").exists()
+    for gone in ("lens", "marks", "caption", "play", "restart", "r-counter", "pagebtn"):
+        assert f'id="{gone}"' not in page, gone
+    app = (WEB / "app.js").read_text(encoding="utf-8")
+    for gone in ("targetSeconds", "class Director", "lens.js"):
+        assert gone not in app, gone
