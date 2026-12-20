@@ -1,6 +1,8 @@
 # Publishes a version of filing.io. Installed apps update to it by themselves (updater.py), and the install line
 # installs it. To publish: Actions → "Publish a version" → Run workflow. Leave the version empty for the next one
 # (v0.1.0, then v0.1.1, …), or type one such as v0.2.0. Pushing a tag "v…" publishes it too.
+# Release notes: docs/releases/<version>.md when it exists, else GitHub's list of changes. To rewrite the notes of a
+# version already published, run it with that version and "Only rewrite the notes" ticked: nothing else changes.
 name: Publish a version
 
 on:
@@ -9,6 +11,10 @@ on:
       version:
         description: "Version, such as v0.2.0 (empty: the next one)"
         required: false
+      notes_only:
+        description: "Only rewrite the notes of this published version, from docs/releases/<version>.md"
+        type: boolean
+        default: false
   push:
     tags: ["v*"]
 
@@ -28,10 +34,12 @@ jobs:
         with:
           python-version: "3.12"
       - name: Tests
+        if: ${{ !inputs.notes_only }}
         run: |
           pip install -r requirements.txt pytest
           python -m pytest -q
       - name: Publish
+        if: ${{ !inputs.notes_only }}
         env:
           GH_TOKEN: ${{ github.token }}
           WANTED: ${{ inputs.version }}
@@ -43,4 +51,14 @@ jobs:
             if [ -z "$last" ]; then V=v0.1.0; else V="$(echo "${last#v}" | awk -F. '{printf "v%d.%d.%d", $1, $2, $3 + 1}')"; fi
           fi
           echo "$V" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' || { echo "not a version: $V (example: v0.2.0)"; exit 1; }
-          gh release create "$V" --target "$GITHUB_SHA" --title "filing.io $V" --generate-notes
+          if [ -f "docs/releases/$V.md" ]; then notes=(--notes-file "docs/releases/$V.md"); else notes=(--generate-notes); fi
+          gh release create "$V" --target "$GITHUB_SHA" --title "filing.io $V" "${notes[@]}"
+      - name: Rewrite the notes
+        if: ${{ inputs.notes_only }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          V: ${{ inputs.version }}
+        run: |
+          echo "$V" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' || { echo "name the version whose notes to rewrite (example: v0.2.0)"; exit 1; }
+          [ -f "docs/releases/$V.md" ] || { echo "no docs/releases/$V.md"; exit 1; }
+          gh release edit "$V" --notes-file "docs/releases/$V.md"
