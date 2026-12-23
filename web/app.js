@@ -119,7 +119,7 @@ function renderStatus() {
   $("#ai-state").hidden = !state.status;
   $("#ai-state").dataset.on = String(on);
   $("#ai-text").textContent = tr(on ? "ai_on" : "ai_off");
-  $("#ai-state").title = on ? state.status.ai_name : "";
+  $("#ai-state").title = tr(on ? "ai_on" : "ai_off") + (on && state.status.ai_name ? ` (${state.status.ai_name})` : "");
 }
 
 async function refreshStatus() {
@@ -144,6 +144,18 @@ addEventListener("pagehide", () => {
 });
 addEventListener("pageshow", (e) => { if (e.persisted) ping(); });             // back from the browser's cache
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") ping(); });
+
+// The top bar keeps the words that fit, whatever the language: when it is too narrow the AI's state goes first, then
+// Settings, then the tabs, each down to its icon (app.css, data-tight). Measured again whenever a part changes size.
+function fitBar() {
+  const bar = $("header.bar"), end = bar.querySelector(".end");
+  for (const level of ["", "1", "1 2", "1 2 3"]) {
+    bar.dataset.tight = level;
+    if (end.scrollWidth <= end.clientWidth) break;
+  }
+}
+const barSize = new ResizeObserver(() => requestAnimationFrame(fitBar));
+for (const el of [$("header.bar"), ...$("header.bar").children]) barSize.observe(el);
 
 // ------------------------------------------------------------------ updates
 

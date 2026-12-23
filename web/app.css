@@ -529,6 +529,8 @@ a.btn, .acts .btn { display: inline-flex; align-items: center; gap: 7px; text-de
 
 /* ---------- narrower windows ---------- */
 @media (max-width: 1180px) { .byline { display: none; } }
+/* a bar too narrow for its words (app.js, fitBar): what stays is the icon, its name on hover */
+.bar[data-tight~="1"] .ai > span:last-child, .bar[data-tight~="2"] #open-settings span, .bar[data-tight~="3"] .tabs span { display: none; }
 @media (max-width: 1320px) { body[data-screen="reader"] .tabs span { display: none; } }
 @media (max-width: 959.98px) {
   .wide-only, #stage, .sheet .x { display: none !important; }
@@ -536,8 +538,9 @@ a.btn, .acts .btn { display: inline-flex; align-items: center; gap: 7px; text-de
   .sheet { position: static; width: auto; transform: none; visibility: visible; box-shadow: none; background: none; }
   .sx-head { padding: 12px 20px; }
   .sx-body { overflow: visible; padding: 8px 20px 24px; }
-  .pill { max-width: calc(100vw - 16px); }
-  .pill .pop { position: fixed; left: 8px; right: 8px; bottom: 84px; transform: none; min-width: 0; max-width: none; }
+  /* centred without a transform, which would make the pill, not the window, what its fixed menus are measured on */
+  #reader .pill, #reader:has(.sheet.open) .pill { left: 0; right: 0; width: fit-content; max-width: calc(100vw - 16px); margin: 0 auto; transform: none; }
+  .pill .pop { position: fixed; left: 8px; right: 8px; bottom: 84px; transform: none; min-width: 0; max-width: 420px; margin: 0 auto; }
 }
 @media (max-width: 640px) {
   .bar { padding: 0 16px; gap: 10px; }
@@ -570,4 +573,4 @@ a.btn, .acts .btn { display: inline-flex; align-items: center; gap: 7px; text-de
   *, *::before, *::after { transition-duration: 0s !important; transition-delay: 0s !important; animation: none !important; }
 }
 html[lang="it"]:not(.ui-ready) body { visibility: hidden; }
-@media (max-width: 420px) { .uilang { display: none; } }
+@media (max-width: 460px) { .uilang { display: none; } }

@@ -89,3 +89,15 @@ def test_typefaces_are_bundled_with_their_licences_and_the_logo_keeps_its_own():
         assert f in notice and (WEB / "fonts" / f"OFL-{f.replace(' ', '')}.txt").exists(), f
     logo = re.search(r"^\.brand \{[^}]*\}", css, re.M)[0]
     assert "var(--logo)" in logo and '--logo: "Public Sans"' in css and css.count("var(--logo)") == 1
+
+
+def test_a_narrow_bar_drops_words_and_keeps_their_names():
+    """The bar was wider than the window below about 1000 px: what loses its word must keep it as a title."""
+    page = (WEB / "index.html").read_text("utf-8")
+    css = (WEB / "app.css").read_text("utf-8")
+    assert "function fitBar()" in (WEB / "app.js").read_text("utf-8")
+    for level in "123":
+        assert f'.bar[data-tight~="{level}"]' in css
+    for name in ("home", "compare", "ask", "library"):
+        assert re.search(rf'data-nav="{name}" data-i18n-title="nav_{name}"', page), name
+    assert re.search(r'id="open-settings"[^>]*data-i18n-title="settings"', page)
