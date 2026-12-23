@@ -364,6 +364,7 @@ dialog .note { margin: -6px 0 12px; }
 .groups .lbl { margin-right: var(--s1); }
 .fchips { margin-top: var(--s3); }
 .fchips:empty { display: none; }
+.fchips .link { height: 30px; margin-left: var(--s1); font-size: var(--t-s); }
 .fchip { display: inline-flex; align-items: center; gap: 2px; height: 30px; padding: 0 2px 0 var(--s3); border-radius: var(--r1); background: var(--blue); color: var(--on-blue);
   font-size: var(--t-s); font-weight: 560; }
 .fchip .x { color: inherit; width: 24px; height: 24px; border-radius: 4px; }

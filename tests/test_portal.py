@@ -51,3 +51,9 @@ def test_loading_lists_the_steps_and_polls_every_100_ms():
     follow = app[app.index("async function follow(job)"):]
     follow = follow[:follow.index("\n}\n")]
     assert "await sleep(100)" in follow and "stepTo(j.step)" in follow
+
+
+def test_compare_clears_every_figure_at_once():
+    js = (WEB / "compare.js").read_text("utf-8")
+    assert 'id="cmp-clear"' in js and 'tr("cmp_clear")' in js
+    assert "data-unkey" in js                          # each figure can still be removed on its own

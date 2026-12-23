@@ -114,7 +114,8 @@ export function initCompare(ctx) {
   // ---- the figures
   function drawKeys() {
     keysEl.innerHTML = S.keys.map((k) => `<span class="fchip">${esc(label(k))}<button type="button" class="x" data-unkey="${esc(k)}" ` +
-      `aria-label="${esc(tr("cmp_remove", label(k)))}"><svg class="i"><use href="#i-x"/></svg></button></span>`).join("");
+      `aria-label="${esc(tr("cmp_remove", label(k)))}"><svg class="i"><use href="#i-x"/></svg></button></span>`).join("") +
+      (S.keys.length > 1 ? `<button type="button" class="link" id="cmp-clear">${esc(tr("cmp_clear"))}</button>` : "");
   }
   function addKeys(keys) {
     for (const k of keys) if (!S.keys.includes(k) && S.keys.length < 20) S.keys.push(k);
@@ -223,6 +224,7 @@ export function initCompare(ctx) {
     if (k) { addKeys([k.dataset.key]); qEl.value = ""; $("#cmp-sugg").hidden = true; $("#cmp-ask").hidden = true; qEl.focus(); return; }
     const un = t.closest("[data-unkey]");
     if (un) { S.keys = S.keys.filter((x) => x !== un.dataset.unkey); changed(); return; }
+    if (t.closest("#cmp-clear")) { S.keys = []; changed(); $("#cmp-groups [data-group]")?.focus(); return; }
     const tryIt = t.closest("[data-try-set]");
     if (tryIt) { for (const r of tryIt.dataset.trySet.split(",")) addCompany(r); return; }
   });
