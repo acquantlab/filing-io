@@ -67,6 +67,9 @@ async def lifespan(_app):
 
 
 app = FastAPI(title="filing.io", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
+# the page's files, with the version in the path (_version): what app.js imports is then fetched anew after an update too,
+# where the browser would otherwise go on with the copy it kept
+app.mount("/static/v{version:int}", StaticFiles(directory=WEB), name="static-version")
 app.mount("/static", StaticFiles(directory=WEB), name="static")
 pool = ThreadPoolExecutor(max_workers=config.WORKERS)
 jobs: dict[str, dict] = {}

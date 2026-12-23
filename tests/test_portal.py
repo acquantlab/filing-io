@@ -12,7 +12,7 @@ def test_portal_pages_are_served():
     for path in ("/compare", "/compare?c=AAPL,MSFT&m=revenue", "/ask", "/library", "/a/0123456789abcdef?p=3"):
         r = c.get(path)
         assert r.status_code == 200, path
-        assert '<nav class="tabs"' in r.text and 'src="/static/app.js' in r.text, path
+        assert '<nav class="tabs"' in r.text and re.search(r'src="/static/v\d+/app\.js"', r.text), path
     tabs = re.findall(r'<a [^>]*data-nav="(\w+)"', c.get("/").text)
     assert tabs == ["home", "compare", "ask", "library"]
 
@@ -57,3 +57,22 @@ def test_compare_clears_every_figure_at_once():
     js = (WEB / "compare.js").read_text("utf-8")
     assert 'id="cmp-clear"' in js and 'tr("cmp_clear")' in js
     assert "data-unkey" in js                          # each figure can still be removed on its own
+
+
+def test_every_file_of_the_page_has_the_version_in_its_address():
+    """The browser keeps a file by its address. compare.js, imported by app.js, had the same one in every version:
+    after an update the browser went on running the old one."""
+    c = client()
+    page = c.get("/").text
+    files = re.findall(r'(?:src|href)="(/static/[^"]+)"', page)
+    assert files and all(re.match(r"/static/v\d+/", f) for f in files), files
+    base = re.search(r'src="(/static/v\d+/)app\.js"', page)[1]
+    for js in WEB.glob("*.js"):
+        r = c.get(base + js.name)
+        assert r.status_code == 200 and r.content == js.read_bytes(), js.name
+        # a relative import stays under the same version
+        assert all(m.startswith("./") for m in re.findall(r'^import .* from "([^"]+)"', r.text, re.M)), js.name
+    css = c.get(base + "app.css").text
+    fonts = re.findall(r"url\((fonts/[^)]+)\)", css)
+    assert fonts and all(c.get(base + f).status_code == 200 for f in fonts)
+    assert c.get(base + "../server.py").status_code == 404
