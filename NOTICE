@@ -7,7 +7,10 @@ CONDITIONS OF ANY KIND. It is not financial advice.
 Third-party components, each under its own licence:
 
 Bundled files
-- web/fonts: Public Sans (Copyright 2015 The Public Sans Project Authors), SIL Open Font License 1.1 (web/fonts/OFL-PublicSans.txt).
+- web/fonts, all under the SIL Open Font License 1.1, unmodified:
+  - Figtree (Copyright 2022 The Figtree Project Authors), web/fonts/OFL-Figtree.txt.
+  - EB Garamond (Copyright 2017 The EB Garamond Project Authors), web/fonts/OFL-EBGaramond.txt.
+  - Public Sans (Copyright 2015 The Public Sans Project Authors), web/fonts/OFL-PublicSans.txt; the logo's typeface.
 - analyst/fonts: Liberation Sans (SIL OFL 1.1), Droid Sans Fallback and Nanum Gothic (Apache 2.0 / SIL OFL 1.1),
   unmodified; see analyst/fonts/README.md.
 

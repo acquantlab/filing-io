@@ -76,3 +76,16 @@ def test_every_file_of_the_page_has_the_version_in_its_address():
     fonts = re.findall(r"url\((fonts/[^)]+)\)", css)
     assert fonts and all(c.get(base + f).status_code == 200 for f in fonts)
     assert c.get(base + "../server.py").status_code == 404
+
+
+def test_typefaces_are_bundled_with_their_licences_and_the_logo_keeps_its_own():
+    css = (WEB / "app.css").read_text("utf-8")
+    notice = (WEB.parent / "NOTICE").read_text("utf-8")
+    families = set(re.findall(r'@font-face \{ font-family: "([^"]+)"', css))
+    assert families == {"Figtree", "EB Garamond", "Public Sans"}
+    used = set(re.findall(r"url\(fonts/([^)]+)\)", css))
+    assert used == {p.name for p in (WEB / "fonts").glob("*.woff2")}        # none missing, none left over
+    for f in families:
+        assert f in notice and (WEB / "fonts" / f"OFL-{f.replace(' ', '')}.txt").exists(), f
+    logo = re.search(r"^\.brand \{[^}]*\}", css, re.M)[0]
+    assert "var(--logo)" in logo and '--logo: "Public Sans"' in css and css.count("var(--logo)") == 1
